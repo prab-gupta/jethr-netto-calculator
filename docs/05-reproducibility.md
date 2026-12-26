@@ -74,13 +74,14 @@ Do not register an input whose origin you cannot describe. Do not edit a hash to
 - A status of `unpinned` is allowed in the scaffold but blocks a real build.
 - `scripts/verify_pins.py --require` fails if any entry is unpinned or missing a license.
 
-All entries were checked against the live sources and pinned on 2026-12-26. The owner decisions behind them are in [07-decisions.md](07-decisions.md).
+All eight entries were checked against the live sources and pinned on 2026-12-26. The owner decisions behind them are in [07-decisions.md](07-decisions.md).
 
 | Entry | Role | Pin | Note |
 |---|---|---|---|
 | `orchardlinux-orchard` | A13 device recipes, firmware recipes, boot route data, kernel configs | `b4ed403` | GPL-2.0-or-later with mixed parts |
 | `orchardlinux-linux` | A13 kernel and Android-related patches | `a5ff1e5` | 7.4.0; GPL-2.0 WITH Linux-syscall-note |
 | `orchardlinux-m1n1` | A13-capable m1n1 loader | `5d9b9a0` | MIT |
+| `orchardlinux-tools` | Pinned orchard CLI for M2 build and boot | `64eead0` | Release v0.4.57; GPL-2.0-or-later; host asset hash checked by the loader driver |
 | `project-cascadia` | Independent A13 boot path recipe and lab tooling | `317cc32` | GPL-2.0 |
 | `hoolock-linux-t8030` | A13 kernel baseline referenced by public work | `958481f` | GPL-2.0 WITH Linux-syscall-note |
 | `usbliter8-mirror` | External entry tool; not vendored | `479dbbf` | No license; owner personal-use decision D-002; court injunction on record |
@@ -94,6 +95,7 @@ Record the exact versions used. Public A13 work gives these reference values:
 
 | Tool | Public reference | Note |
 |---|---|---|
+| orchard CLI | v0.4.57, tools commit `64eead0` | Downloaded by `build-drivers/loader.sh` from the pinned release; SHA-256 checked for Linux x86_64, Linux aarch64, and macOS. Reports `orchard 0.4.57 (64eead0d120b)`. |
 | `ipsw` | 3.1.714 | Cascadia reports that this version adds an IMG4 compression record that its pack step repairs. Treat other versions as a new variable. |
 | Pico SDK | 2.2.0, commit `a1438dff1d38bd9c65dbd693f0e5db4b9ae91779` | From the `usbliter8` README, only if the project builds the tool itself after license review. |
 | ARM toolchain | 15.2.Rel1 | From the `usbliter8` README. |

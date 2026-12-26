@@ -2,7 +2,7 @@
 
 Engineering plan and repository scaffold for an experimental, research-grade Android port to the iPhone 11. The target is `iPhone12,1` / `N104` / Apple A13 (`T8030`).
 
-**Status: plan scaffold only.** This repository contains no exploit code, no Apple firmware, no working loader, and no working Android image. No lab device has been tested by this project. Every result that needs our own hardware is marked `UNVERIFIED`.
+**Status: plan scaffold with one pinned build driver (M2 loader).** This repository contains no exploit code, no Apple firmware, and no tested boot on a phone. The M2 driver builds the N104 boot set on the host; no lab device has been tested by this project. Every result that needs our own hardware is marked `UNVERIFIED`.
 
 ## What this project is
 
@@ -57,6 +57,7 @@ kernel/          kernel config fragments and patches against a pinned upstream
 device-trees/    N104 device facts, overlays, and validation notes
 hal-stubs/       fail-closed Android HAL stub policy and manifest
 scripts/         checks, build gate, host doctor, hash tool
+build-drivers/   pinned M2 loader driver (build-drivers/loader.sh)
 manifests/       blob and upstream pin manifests
 docs/            plan and evidence
 lab/             lab rules and run record template
@@ -88,18 +89,22 @@ Run the host readiness report:
 scripts/host-doctor.sh
 ```
 
-Show the build gate:
+Show the build gate and prepare the M2 payload:
 
 ```bash
 scripts/build.sh plan
 scripts/build.sh loader --dry-run
+scripts/build.sh loader             # prepare out/loader/payload + SHA256SUMS, no device access
+build-drivers/loader.sh --check     # report pinned tool, data, and payload state, no network
+build-drivers/loader.sh --boot      # device day: prepare, then start m1n1 on the attached N104
 ```
 
-Expected results before milestones are complete:
+Expected results now:
 
 - `scripts/verify.sh` passes. It checks the scaffold, manifests, hash tool, and blob checker.
-- `python3 scripts/verify_pins.py --require` fails until every upstream is pinned. That is deliberate.
-- `scripts/build.sh loader` fails closed until a pinned build driver exists. This scaffold does not fake a build.
+- `python3 scripts/verify_pins.py --require` passes: all eight upstream entries are pinned.
+- `scripts/build.sh loader` prepares `out/loader/` with the pinned Orchard CLI and data. It needs network for the pinned fetches and fails closed on any pin, hash, or output mismatch. It does not touch a phone.
+- `build-drivers/loader.sh --boot` is for device day only; it needs the N104 in pwned DFU mode and has not been tested on a phone yet.
 
 ## License
 

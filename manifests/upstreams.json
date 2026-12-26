@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "Upstream repos and licenses checked on 2026-12-26 against the live repositories. All seven entries are pinned by owner decision (docs/07-decisions.md). usbliter8-mirror has no license file; its pin rests on the owner's personal-use decision, not on a license.",
+  "note": "Upstream repos and licenses checked on 2026-12-26 against the live repositories. All eight entries are pinned by owner decision (docs/07-decisions.md). usbliter8-mirror has no license file; its pin rests on the owner's personal-use decision, not on a license.",
   "upstreams": [
     {
       "id": "orchardlinux-orchard",
@@ -31,6 +31,17 @@
       "license": "MIT (Asahi Linux Contributors)",
       "role": "A13-capable m1n1 loader",
       "status": "pinned"
+    },
+    {
+      "id": "orchardlinux-tools",
+      "kind": "git",
+      "url": "https://github.com/OrchardLinux/tools",
+      "revision": "64eead0d120bf3f1c2779ed0c4df582ea017a6e7",
+      "version": "v0.4.57 (orchard 0.4.57 (64eead0d120b), 2026-12-25)",
+      "license": "GPL-2.0-or-later (LICENSE)",
+      "role": "Pinned orchard CLI release binary used by build-drivers/loader.sh for fw build and run; not vendored",
+      "status": "pinned",
+      "notes": "Checked 2026-12-26. Release v0.4.57 target commit 64eead0. Release asset SHA-256: orchard-linux-x86_64 2140d570253d3780d9f187b54b9996364d890a10f3afb04044e208fad6e3acfc; orchard-linux-aarch64 0c16e26960cc3a0e90ffba0268bed60470623d14817ded37515b7e025f90f2e0; orchard-macos e32e298d4a4f0f05fa72db3c9d92004180d5a0725b84b92923fc14a15f72cce9. build-drivers/loader.sh downloads the host asset, checks the hash, and requires orchard 0.4.57 (64eead0d120b)."
     },
     {
       "id": "project-cascadia",

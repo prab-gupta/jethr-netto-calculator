@@ -9,29 +9,38 @@ Goal of M2: reach the m1n1 console on `N104-01` with the published A13 path. No 
 - [ ] Restore path is ready (Mac or PC with Finder/iTunes, known-good Lightning cable).
 - [ ] `N104-01` is added to [lab/device-register.md](device-register.md).
 - [ ] RP2350 board is flashed with the matching UF2 from [loader/entry-tool.md](../loader/entry-tool.md); board type and SHA-256 are recorded.
-- [ ] Host has the tools from the pinned recipe: `ipsw` 3.1.714, `irecovery`, `dtc`, plus Docker/Podman and clang/Rust for later stages.
-- [ ] Operator-supplied inputs are ready: the `iPhone12,1` 18.6.2 / 22G100 IPSW and a saved `iPhone12,1` SHSH blob whose IM4M has `rdtr`, `rtsc`, and `rkrn`.
+- [ ] Host has Python 3, `git`, `curl`, and network for the pinned fetches (Orchard CLI release, Orchard data commit, Apple 18.6.2 / 22G100 byte ranges). M3 and later need `ipsw` 3.1.714, `irecovery`, `dtc`, Docker/Podman, and clang/Rust.
+- [ ] Optional: a saved `iPhone12,1` SHSH blob whose IM4M has `rdtr`, `rtsc`, and `rkrn`. On the Orchard route the bundled chip manifest is the default (D-003 addendum). If you use your own, register the file in `manifests/blobs.json` with role `im4m`, or set `IM4M_FILE=/path/to/im4m`.
 - [ ] DCSD serial cable (if available) at 115200 8N1, or the framebuffer photo/log plan is set. Early failures without a serial cable are blind.
-- [ ] Run `./scripts/verify.sh` and save the output.
+- [ ] Run `./scripts/build.sh loader` and save the output. `out/loader/SHA256SUMS` must exist. Then run `./scripts/verify.sh` and save the output.
 - [ ] Create the evidence folder: `logs/G2-<YYYYMMDD>-<NN>/`.
 
-## Follow the pinned upstream recipe
+## One reviewed command (pinned driver)
 
-Route: `usbliter8` → iOS 18.6.2 / 22G100 iBSS patched with the A12 anchor patcher → m1n1, loaded with the real IM4M, DeviceTree, and empty trust cache. See D-003.
+M2 uses the pinned driver from D-005:
 
-- Primary: `OrchardLinux/orchard` @ `b4ed403` — `docs/bring-up/a13.md` and its `orchard` boot tools (`routes.toml` `boot.ibss`). Pinned in `manifests/upstreams.json`.
-- Fallback: `rzxvx/Project-Cascadia` @ `317cc32` — `devices/a13/docs/QUICKSTART.md`. The short form there is `IM4M=/path/to/IM4M ./cascadia iphone11 inputs`, then `build`, `pack`, `boot` with the phone in DFU and the board connected.
+```bash
+scripts/build.sh loader            # host prep: build and hash the pinned payload, no device access
+build-drivers/loader.sh --boot     # device day: wait for pwned DFU, start m1n1 alone
+```
 
-Do not mix inputs from the two routes. Do not add a new loader or patch of your own.
+What the driver does: `orchard fw build n104 --chain iboot` with pinned Orchard data `b4ed403` and pinned CLI `v0.4.57` (tools `64eead0`, SHA-256 checked), then `orchard run --boot ibss --bare --device n104`. The boot set is: `usbliter8` → iOS 18.6.2 / 22G100 iBSS patched with the A12 anchor patcher → N104 DeviceTree, empty trust cache, IM4M → m1n1. See D-003 and D-005.
+
+Reference recipes (do not mix):
+
+- Primary: `OrchardLinux/orchard` @ `b4ed403` — `docs/bring-up/a13.md`, `devices/n104/device.toml`.
+- Fallback (only if the Orchard route fails twice): `rzxvx/Project-Cascadia` @ `317cc32` — `devices/a13/docs/QUICKSTART.md`: `IM4M=/path/to/IM4M ./cascadia iphone11 inputs`, then `build`, `pack`, `boot`.
+
+Do not add a new loader or patch of your own.
 
 ## Session sequence
 
 1. Power the phone off. Keep it on a fire-safe surface with a smoke detector nearby.
-2. Start the host-side boot command (pinned recipe) and enter DFU when it asks.
-3. Connect the RP2350 board with the short Lightning-to-USB-A cable. Record each entry attempt.
-4. Confirm the `PWND` marker. If it does not appear, re-check DFU steps, board type (RP2350), and cable. Do not change the boot chain.
-5. Load the chain: patched iBSS, N104 DeviceTree, empty trust cache, m1n1 as the restore kernelcache, with the real IM4M.
-6. Capture the stage markers and the full log up to the m1n1 banner. Stop here. Do not continue to Linux in M2.
+2. Connect the flashed RP2350 board to the host, then put the phone in DFU mode on the board. Record each entry attempt.
+3. Start the host-side boot: `build-drivers/loader.sh --boot`. It waits up to `ORCHARD_PWNED_DFU_SECONDS` (default 600 s) for a phone in pwned DFU mode (`usbliter8`).
+4. Trigger and confirm the `PWND` marker. If it does not appear after 3 attempts, end the session and log it. Do not change the boot chain.
+5. The driver sends the chain: patched iBSS, N104 DeviceTree, empty trust cache, m1n1 as the restore kernelcache, with the orchard bundled chip manifest (or your IM4M if set).
+6. Capture the stage markers and the full log up to the m1n1 banner. Stop here. Do not continue to Linux in M2. The orchard run log is in `~/.cache/orchard/logs/` on Linux and macOS.
 7. Power the phone off. Disconnect the board. Power it on normally and confirm stock iOS boots.
 8. Write `logs/G2-<YYYYMMDD>-<NN>/record.md` from [evidence-template.md](evidence-template.md). Redact ECID, serial numbers, and MAC addresses before sharing.
 
@@ -44,4 +53,4 @@ Do not mix inputs from the two routes. Do not add a new loader or patch of your 
 
 ## M2 pass condition (gate G2)
 
-10 cold-start sessions attempted; at least 8 reach the m1n1 console; every attempt logged; one complete log shows `PWND`, the iBSS stage, and the m1n1 banner; all input hashes match `manifests/blobs.json`; no NVMe write; stock iOS boots after each session.
+10 cold-start sessions attempted; at least 8 reach the m1n1 console; every attempt logged; one complete log shows `PWND`, the iBSS stage, and the m1n1 banner; the payload hashes match `out/loader/SHA256SUMS` and any local `manifests/blobs.json` entries; no NVMe write; stock iOS boots after each session.

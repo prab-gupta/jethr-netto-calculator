@@ -26,16 +26,38 @@ Public A13 projects keep Apple's iBSS in the chain and start their own code at m
 
 | Input | Origin | Committed? | Checked by |
 |---|---|---|---|
-| Patched iBSS | User-supplied pinned IPSW, patched by the pinned public recipe | No | `manifests/blobs.json` and run log |
-| IM4M | User's saved SHSH for any `iPhone12,1` | No | `manifests/blobs.json`; iBoot also checks it |
-| DeviceTree | Pinned IPSW | No | Blob manifest |
-| Trust cache | Pinned IPSW; empty trust cache in the public route | No | Blob manifest |
+| Patched iBSS | Built on the host from Apple's 18.6.2 / 22G100 files by the pinned Orchard recipe | No | `out/loader/SHA256SUMS` |
+| IM4M | Orchard bundled chip manifest, or a saved `iPhone12,1` SHSH via `IM4M_FILE` / local `im4m` blob | No | `out/loader/SHA256SUMS`; `manifests/blobs.json` for a local blob |
+| DeviceTree | Built from Apple's 18.6.2 / 22G100 files | No | `out/loader/SHA256SUMS` |
+| Trust cache | Built from Apple's 18.6.2 / 22G100 files (empty trust cache) | No | `out/loader/SHA256SUMS` |
 | m1n1 | Pinned upstream source, built locally | No binaries | `manifests/upstreams.json` |
 | Linux and initramfs | Built in M3 | No binaries | `out/` hashes |
 | External entry tool | Mirror or reviewed source, external to this repo | No | Run record and tool provenance note |
 
+## M2 payload (pinned)
+
+`build-drivers/loader.sh` is the pinned M2 driver (D-005):
+
+1. It runs the repository, pin, and blob checks.
+2. It downloads the pinned `orchard v0.4.57` release binary (tools commit `64eead0`) and checks its SHA-256.
+3. It fetches `OrchardLinux/orchard` at `b4ed403` into `out/loader/work/orchard-data`.
+4. It runs `orchard fw build n104 --chain iboot` (with `--im4m` when `IM4M_FILE` or a local `im4m` blob is set).
+5. It copies the 5 boot files to `out/loader/payload/` and writes `out/loader/SHA256SUMS` with `scripts/hash_tree.py`.
+
+Expected files: `ibss.img4`, `ibss.raw`, `devicetree.img4`, `trustcache.img4`, `im4m.der`.
+
+These files are Apple-derived and stay in `out/` (gitignored). Never commit them.
+
+```bash
+scripts/build.sh loader            # prepare and hash the M2 payload, no device access
+build-drivers/loader.sh --check    # report pinned tool, data, and payload state, no network
+build-drivers/loader.sh --boot     # device day: prepare, then start m1n1 on the attached N104
+```
+
+`--boot` runs `orchard run --boot ibss --bare --device n104`. The phone must be in pwned DFU mode, entered by the external `usbliter8` RP2350 board.
+
 ## Status
 
 - Chain design: `PUBLIC` reference, `UNVERIFIED` locally.
-- Build driver: not present. `scripts/build.sh loader` fails closed until a pinned driver is added.
+- Build driver: `build-drivers/loader.sh` present. Host check on 2026-12-26 built the 5 N104 boot files with the pinned Orchard CLI and data, no phone. Device boot is `UNVERIFIED`.
 - See [chain-of-trust.md](chain-of-trust.md) and [docs/03-milestones.md](../docs/03-milestones.md).

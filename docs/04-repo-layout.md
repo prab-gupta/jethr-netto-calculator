@@ -38,6 +38,8 @@ a13-iphone11-rd/
 │   ├── verify_blobs.py
 │   ├── verify_pins.py
 │   └── hash_tree.py
+├── build-drivers/
+│   └── loader.sh
 ├── manifests/
 │   ├── README.md
 │   ├── blobs.json
@@ -54,7 +56,7 @@ a13-iphone11-rd/
 └── logs/                 generated, gitignored
 ```
 
-`build-drivers/` is added when a stage gets a pinned, working build command. It is intentionally absent now. `scripts/build.sh` fails closed until a driver exists.
+`build-drivers/` holds one pinned driver per stage. `loader.sh` is present for M2 (D-005): it builds the N104 boot set with the pinned Orchard CLI and can start m1n1 on the phone. `scripts/build.sh <stage>` fails closed for stages without a driver.
 
 ## Directory ownership
 
@@ -65,6 +67,7 @@ a13-iphone11-rd/
 | `device-trees/` | N104 hardware facts, overlays, validation notes, per-unit calibration template | Extracted Apple device trees, serial numbers, MAC addresses, calibration blobs | Public N104 facts; operator-extracted data kept in `external/` | DT overlay source and build scripts; no private data |
 | `hal-stubs/` | Fail-closed stub policy, service manifest, and source when implemented | Stubs that return success for missing hardware, GPU drivers, SEP services, or modem code | `manifest.json`; Android build rules | Stub package and an audit list |
 | `scripts/` | Checks, build gate, host readiness, hashing, test helpers | Exploit tooling, downloaders for Apple firmware, commands that hide errors | Manifests and build trees | Exit codes and machine-readable reports |
+| `build-drivers/` | One pinned build driver per stage | Unpinned downloads, forged inputs, commands that hide errors | Manifests and build trees | `out/<stage>/` payload and `SHA256SUMS` |
 | `manifests/` | Machine-readable input and upstream pins | Real device identifiers, SHSH tickets, secrets | Upstream URLs, commits, sha256, license, role | Checks consumed by scripts |
 | `docs/` | Plan, evidence labels, decisions, and open questions | Claims without a label for unverified local results | Public sources and lab findings | Reviewed design record |
 | `lab/` | Lab rules, device register template, evidence format | Serial numbers, ECIDs, customer data | Device aliases and operator notes | Run records in `logs/` |
@@ -117,4 +120,4 @@ When a milestone has a working build, add `build-drivers/<stage>.sh` with:
 
 ## Current scaffold versus future content
 
-The current tree is a plan scaffold. The checkers and manifests are real. The loader, kernel, device tree, and HAL directories hold policy and placeholders. Build drivers, patch series, and stub source appear only when their milestone starts. This is deliberate: a plan should not pretend to contain a working port.
+The current tree is a plan scaffold plus one real build driver. The checkers, manifests, and `build-drivers/loader.sh` are real. The kernel, device tree, and HAL directories hold policy and placeholders. Other build drivers, patch series, and stub source appear only when their milestone starts. This is deliberate: a plan should not pretend to contain a working port.

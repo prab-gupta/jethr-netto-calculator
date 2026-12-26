@@ -45,7 +45,8 @@ Owner decisions and the checked facts behind them. Add a new ID for each change.
 - **Inputs needed on device day (operator-supplied):**
   - `iPhone12,1` IPSW for 18.6.2 / 22G100 (Apple CDN link is in `docs/references.md` lineage; both 18.6.2 and 16.4 are unsigned on ipsw.me as of 2026-12-26).
   - A **saved `iPhone12,1` SHSH blob** whose IM4M has `rdtr`, `rtsc`, and `rkrn` (`rdsk` if a ramdisk is used). It cannot be made up. Without it the chain stops at M1.
-- **Gate status:** route chosen (OQ-04). No input has been extracted or booted yet; all device results stay `UNVERIFIED`.
+- **Addendum (2026-12-26, host check; see D-005):** the pinned `orchard` CLI builds the full N104 boot set from Apple's 18.6.2 / 22G100 files with its bundled, checked chip manifest (the A13 borrows the A11 manifest, as the A12 does). A saved `iPhone12,1` SHSH is therefore optional for the Orchard route: pass a saved IM4M with `IM4M_FILE`, or register it as an `im4m` role in a local `manifests/blobs.json`. Keep a saved SHSH if available. Device results remain `UNVERIFIED`.
+- **Gate status:** route chosen (OQ-04). A boot set builds on the host (D-005); nothing has been booted on a phone yet, so all device results stay `UNVERIFIED`.
 
 ## D-004 — Android 16 GSI (2026-12-26)
 
@@ -59,10 +60,20 @@ Owner decisions and the checked facts behind them. Add a new ID for each change.
 - **License note:** the download page carries the Android 16 GSI License Agreement (Google). Use it for research on the owned device; do not redistribute it from this repository.
 - **Still open:** a full ELF alignment and 64-bit audit of all boot-path files is a G4B gate item (OQ-13). No Android image is built yet.
 
+## D-005 — M2 loader driver and Orchard CLI pin (2026-12-26)
+
+- **Decision:** M2 uses one reviewed driver, `build-drivers/loader.sh` (called by `scripts/build.sh loader`). It pins the Orchard CLI and data, builds the N104 boot set, writes `out/loader/payload/` and `out/loader/SHA256SUMS`, and with `--boot` runs `orchard run --boot ibss --bare --device n104` on the attached phone.
+- **Pins:**
+  - Orchard CLI: `OrchardLinux/tools` commit `64eead0d120bf3f1c2779ed0c4df582ea017a6e7`, release `v0.4.57` (`orchard 0.4.57 (64eead0d120b)`), GPL-2.0-or-later. The driver downloads the release asset for the host (Linux x86_64, Linux aarch64, or macOS) and checks its SHA-256 before use.
+  - Orchard data: `OrchardLinux/orchard` commit `b4ed40327ba58154fc692c851d601994080092a2` (already pinned).
+- **Host check (2026-12-26, no phone):** `build-drivers/loader.sh --prepare` on Linux x86_64 fetched the pinned CLI and data, then `orchard fw build n104 --chain iboot` built 5 boot files from Apple's 18.6.2 / 22G100 CDN data (1,715,455 bytes fetched): `ibss.img4`, `ibss.raw`, `devicetree.img4`, `trustcache.img4`, `im4m.der`. It used the bundled chip manifest. The output hashes are in the local `out/loader/SHA256SUMS`. Repeat runs must give the same hashes; the device result stays `UNVERIFIED`.
+- **Modes:** `--prepare` builds the payload (default, no device access), `--check` reports the pinned tool, data, and payload state without network, `--boot` prepares then starts m1n1 on the phone.
+- **Not yet tested:** `--boot` with a phone. The cloud host has no USB; the pinned CLI accepted `run --bare --boot ibss --device n104` and stopped at USB enumeration. First real run is M2 device day per [lab/m2-runbook.md](../lab/m2-runbook.md).
+
 ## Open items before the first device run
 
-1. Install host tools on the machine that will drive the phone: `ipsw` 3.1.714, `irecovery`, `dtc`, Docker/Podman, clang/Rust (see `docs/06-open-questions-and-lab.md`).
-2. Have the 18.6.2 / 22G100 IPSW and a saved `iPhone12,1` SHSH blob ready.
+1. Install host tools on the machine that will drive the phone. The M2 loader driver needs only Python 3, `git`, `curl`, and network for the pinned fetches. M3 and later need `ipsw` 3.1.714, `irecovery`, `dtc`, Docker/Podman, and clang/Rust (see `docs/06-open-questions-and-lab.md`).
+2. Optional on the Orchard route: a saved `iPhone12,1` SHSH blob (D-003 addendum). Keep it if available.
 3. Register `N104-01` in [lab/device-register.md](../lab/device-register.md) and confirm CPID `0x8030`, BDID `0x04`.
 4. Flash the RP2350 board with the matching UF2 from [loader/entry-tool.md](../loader/entry-tool.md) and record which board it is.
-5. Follow [lab/m2-runbook.md](../lab/m2-runbook.md) for the M2 session.
+5. Run `scripts/build.sh loader` to prepare the payload, then follow [lab/m2-runbook.md](../lab/m2-runbook.md) and run `build-drivers/loader.sh --boot`.
