@@ -50,6 +50,21 @@ All sources were checked on **2026-12-26**. Public project claims are self-repor
 29. SwiftShader documentation. https://swiftshader.googlesource.com/SwiftShader/+/HEAD/docs/Index.md — CPU Vulkan implementation and Android use.
 30. Google SwiftShader repository. https://github.com/google/swiftshader — ANGLE layered on SwiftShader (SwANGLE).
 
+## Open-question research sources (2026-12-26)
+
+The report for the remaining open questions is saved at `docs/08-research-report.md`. These URLs are the new sources cited by that report.
+
+31. Project Cascadia repository. https://github.com/rzxvx/Project-Cascadia — top-level repository.
+32. iPad Linux. https://ipadlinux.org/ — Project Cascadia public overview; states that iPhone 11 Linux requires a real IM4M for that phone.
+33. pwnerblu, "Downgrade A7 devices (excluding iPad mini 3) to iOS 7.x tethered." https://gist.github.com/pwnerblu/642cb064620842eacc9c0e88a3e1ee70 — Image4/checkm8 boot notes.
+34. SigReturn, "iOS chain of trust: SecureROM, iBoot, Image4, checkm8." https://sigreturn.com/blog/ios-chain-of-trust/ — Image4 manifest context.
+35. afastaudir8, "15downgradea12.md." https://gist.github.com/afastaudir8/8403ea30c780a8100a552c7fb2e8659f — A12 boot-chain notes.
+36. Orangera1n, spironolactone `makebootfiles.sh`. https://github.com/Orangera1n/spironolactone/blob/main/makebootfiles.sh — Image4 boot-file tooling.
+37. kaidenac, "Making ramdisks for iOS 8.0 – 16.3.1 on 64-bit checkm8 devices." https://kaidenac.com/posts/making-ramdisks-for-ios-8-0-16-3-1-on-64-bit-checkm8-devices/ — ramdisk and Image4 workflow notes.
+38. Project Cascadia, A12 README. https://github.com/rzxvx/Project-Cascadia/blob/main/devices/a12/README.md — A12 route, `--any-im4m` note; A12 is not a drop-in equivalent for A13.
+39. salaman, tsv-lineage `BoardConfig.mk`. https://github.com/salaman/tsv-lineage/blob/master/BoardConfig.mk — Android port build config reference.
+40. Android Open Source Project, kernel configs. https://android.googlesource.com/kernel/configs — `android-base.config`, `android-6.12/android-base.config`, `android-base-conditional.xml`, `android-recommended.config`.
+
 ## Evidence notes
 
 - **checkm8:** multiple independent sources agree that A5 through A11 are affected and A12/A13 are not. This is a verified public baseline.
@@ -59,3 +74,4 @@ All sources were checked on **2026-12-26**. Public project claims are self-repor
 - **A13 Android/GSI:** no public port was found in the sources checked. If one appears later, evaluate it before M4.
 - **Older ports:** Project Sandcastle, iDroidik, and x-droid are used for architecture and software-rendering patterns only. Their entry methods and hardware code do not transfer to A13.
 - **Tool versions:** version numbers from public recipes (for example `ipsw` 3.1.714 and Pico SDK 2.2.0) are reference pins, not endorsements. Recheck the source and record the hashes.
+- **Research report:** the 2026-12-26 question-by-question report for the remaining open questions is saved at `docs/08-research-report.md`.

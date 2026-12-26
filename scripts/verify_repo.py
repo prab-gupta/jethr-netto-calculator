@@ -20,6 +20,7 @@ REQUIRED_PATHS = [
     "docs/05-reproducibility.md",
     "docs/06-open-questions-and-lab.md",
     "docs/handoff.md",
+    "docs/08-research-report.md",
     "docs/references.md",
     "loader/README.md",
     "loader/chain-of-trust.md",
