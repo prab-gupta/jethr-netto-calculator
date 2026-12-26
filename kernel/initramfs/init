@@ -1,0 +1,95 @@
+#!/bin/busybox sh
+# M3A RAM-root init for N104 (iPhone 11, A13).
+# RAM only: no storage is mounted or formatted.
+# USB ACM serial recipe follows OrchardLinux/orchard boot/initramfs/recovery/usb-gadget
+# (pinned commit b4ed403), reduced to ACM for the M3A serial shell.
+set -u
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export HOME=/root
+export TERM=linux
+
+/bin/busybox --install -s /bin 2>/dev/null || true
+
+mount -t proc -o nosuid,nodev,noexec proc /proc
+mount -t sysfs -o nosuid,nodev,noexec sysfs /sys
+mount -t devtmpfs -o nosuid devtmpfs /dev 2>/dev/null || mdev -s
+mkdir -p /dev/pts /run /tmp /root /etc
+[ -e /dev/console ] || mknod /dev/console c 5 1 2>/dev/null || true
+exec </dev/console >/dev/console 2>&1
+
+mount -t devpts -o mode=0620,ptmxmode=0666 devpts /dev/pts 2>/dev/null || true
+mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
+mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp
+
+HOSTNAME="n104-m3a"
+if [ -r /etc/hostname ]; then
+    HOSTNAME="$(cat /etc/hostname)"
+fi
+hostname "$HOSTNAME" 2>/dev/null || true
+# Do not try to load modules: the root carries none, and storage stays untouched.
+echo /bin/false > /proc/sys/kernel/modprobe 2>/dev/null || true
+
+mount -t configfs -o nosuid,nodev,noexec configfs /sys/kernel/config 2>/dev/null || true
+
+setup_usb_acm() {
+    g=/sys/kernel/config/usb_gadget/a13-m3a
+    [ -d /sys/kernel/config/usb_gadget ] || { echo "usb: configfs is not available"; return 1; }
+    [ -e "$g" ] && return 0
+    mkdir "$g" || return 1
+    echo 0x1d6b > "$g/idVendor"
+    echo 0x0104 > "$g/idProduct"
+    mkdir -p "$g/strings/0x409" "$g/configs/c.1/strings/0x409"
+    echo "a13-n104-m3a" > "$g/strings/0x409/manufacturer"
+    echo "A13 M3A serial" > "$g/strings/0x409/product"
+    echo "$HOSTNAME" > "$g/strings/0x409/serialnumber"
+    echo "CDC ACM serial" > "$g/configs/c.1/strings/0x409/configuration"
+    echo 100 > "$g/configs/c.1/MaxPower"
+    mkdir "$g/functions/acm.usb0" || return 1
+    ln -s "$g/functions/acm.usb0" "$g/configs/c.1/acm.usb0" || return 1
+    # The USB device controller can appear after this runs (the phone PHY waits
+    # for its PMIC regulators): wait for one, up to 10 s, before binding.
+    n=0
+    until [ -e "$(ls -d /sys/class/udc/* 2>/dev/null | head -n 1)" ] || [ "$n" -ge 100 ]; do
+        sleep 0.1
+        n=$((n + 1))
+    done
+    set -- /sys/class/udc/*
+    if [ "$#" -ne 1 ] || [ ! -e "$1" ]; then
+        echo "usb: no single UDC found"
+        return 1
+    fi
+    printf '%s\n' "${1##*/}" > "$g/UDC"
+    echo "usb: ACM bound to ${1##*/}"
+}
+
+if setup_usb_acm; then
+    echo "usb: ttyGS0 serial gadget ready"
+else
+    echo "usb: ACM gadget setup failed; console shell only"
+fi
+
+PAGE_KB="$(grep -m 1 '^KernelPageSize:' /proc/self/smaps 2>/dev/null | tr -s ' ' | cut -d' ' -f2)"
+CPUS="$(grep -c '^processor' /proc/cpuinfo 2>/dev/null || true)"
+echo "M3A initramfs ready: $(uname -srm), page size ${PAGE_KB:-unknown} kB, CPUs ${CPUS:-unknown}"
+echo "RAM root only. No storage is mounted. Try: uname -a; cat /proc/cpuinfo"
+
+start_ttygs0_shell() {
+    n=0
+    while [ ! -e /dev/ttyGS0 ] && [ "$n" -lt 100 ]; do
+        sleep 0.1
+        n=$((n + 1))
+    done
+    [ -e /dev/ttyGS0 ] || { echo "usb: no /dev/ttyGS0"; return 0; }
+    while :; do
+        setsid cttyhack sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1 || true
+        sleep 1
+    done
+}
+start_ttygs0_shell &
+
+# PID 1: shell on the console (or the framebuffer console). Never exit.
+while :; do
+    sh -i </dev/console >/dev/console 2>&1 || true
+    sleep 1
+done

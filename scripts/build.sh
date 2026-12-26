@@ -47,8 +47,8 @@ if [[ "$stage" == "plan" ]]; then
     cat <<'EOF'
 A13 iPhone 11 research build stages (all fail closed until pinned):
   host    M1  scripts/host-doctor.sh
-  loader  M2  external usbliter8 -> pinned iBSS/IM4M -> m1n1 (driver not yet added)
-  kernel  M3A 16K Linux kernel + N104 DTB + initramfs (driver not yet added)
+  loader  M2  external usbliter8 -> pinned iBSS/IM4M -> m1n1 (driver: build-drivers/loader.sh)
+  kernel  M3A 16K Linux kernel + N104 DTB + initramfs (driver: build-drivers/kernel.sh)
   dtb     M3B N104 overlay + bootargs (driver not yet added)
   gsi     M4B Android 16K GSI + vendor glue + SwANGLE + HAL stubs (driver not yet added)
   image   M4B RAM payload assembly + SHA256SUMS (driver not yet added)

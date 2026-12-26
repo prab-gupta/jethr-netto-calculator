@@ -22,6 +22,8 @@ a13-iphone11-rd/
 │   └── entry-tool.md
 ├── kernel/
 │   ├── README.md
+│   ├── bootargs.txt
+│   ├── initramfs/init
 │   ├── configs/.gitkeep
 │   └── patches/.gitkeep
 ├── device-trees/
@@ -37,9 +39,11 @@ a13-iphone11-rd/
 │   ├── verify_repo.py
 │   ├── verify_blobs.py
 │   ├── verify_pins.py
-│   └── hash_tree.py
+│   ├── hash_tree.py
+│   └── mk_initramfs.py
 ├── build-drivers/
-│   └── loader.sh
+│   ├── loader.sh
+│   └── kernel.sh
 ├── manifests/
 │   ├── README.md
 │   ├── blobs.json
@@ -56,7 +60,7 @@ a13-iphone11-rd/
 └── logs/                 generated, gitignored
 ```
 
-`build-drivers/` holds one pinned driver per stage. `loader.sh` is present for M2 (D-005): it builds the N104 boot set with the pinned Orchard CLI and can start m1n1 on the phone. `scripts/build.sh <stage>` fails closed for stages without a driver.
+`build-drivers/` holds one pinned driver per stage. `loader.sh` is present for M2 (D-005): it builds the N104 boot set with the pinned Orchard CLI and can start m1n1 on the phone. `kernel.sh` is present for M3A (D-006): it builds the pinned 7.4.0 kernel, N104 DTB, and initramfs in the pinned clang-19 toolchain container and fails closed without it. `scripts/build.sh <stage>` fails closed for stages without a driver.
 
 ## Directory ownership
 
@@ -120,4 +124,4 @@ When a milestone has a working build, add `build-drivers/<stage>.sh` with:
 
 ## Current scaffold versus future content
 
-The current tree is a plan scaffold plus one real build driver. The checkers, manifests, and `build-drivers/loader.sh` are real. The kernel, device tree, and HAL directories hold policy and placeholders. Other build drivers, patch series, and stub source appear only when their milestone starts. This is deliberate: a plan should not pretend to contain a working port.
+The current tree is a plan scaffold plus two real build drivers. The checkers, manifests, `build-drivers/loader.sh`, and `build-drivers/kernel.sh` are real. The kernel initramfs script, bootargs, and initramfs builder are real; the kernel itself has not been built or booted. The device tree and HAL directories hold policy and placeholders. Other build drivers, patch series, and stub source appear only when their milestone starts. This is deliberate: a plan should not pretend to contain a working port.

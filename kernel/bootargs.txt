@@ -1,0 +1,1 @@
+console=tty0 loglevel=7 rdinit=/init earlycon=applefb cpufreq.off=1

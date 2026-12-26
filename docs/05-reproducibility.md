@@ -101,7 +101,10 @@ Record the exact versions used. Public A13 work gives these reference values:
 | Pico SDK | 2.2.0, commit `a1438dff1d38bd9c65dbd693f0e5db4b9ae91779` | From the `usbliter8` README, only if the project builds the tool itself after license review. |
 | ARM toolchain | 15.2.Rel1 | From the `usbliter8` README. |
 | m1n1 build | Clang and Rust versions from the pinned upstream | Cascadia notes clang 19 in its container and Homebrew LLVM on macOS. |
-| Linux kernel build | Clang version from `out`/build log | Record; do not use "system clang" without a version. |
+| Linux kernel build | `OrchardLinux/linux` `a5ff1e5` (7.4.0), `orchard_apple16k_defconfig` SHA-256 `70b478d2…`, clang-19 from the toolchain container below | `build-drivers/kernel.sh` checks the commit, defconfig hash, and compiler major version 19; image ID and `clang-19 --version` go in `out/kernel/build-info.txt`. No local patches yet. |
+| Kernel toolchain container | `OrchardLinux/orchard` `b4ed403` `kernel/Containerfile` + `kernel/install-toolchain` → local tag `a13-kernel-toolchain:b4ed403` | Debian bookworm packages: clang-19, lld-19, llvm-19, gcc, binutils-aarch64-linux-gnu, libc6-dev-arm64-cross, libgcc-12-dev-arm64-cross, make, dtc, bc, bison, flex, cpio, kmod, libelf-dev, libssl-dev, xz-utils, zstd, ca-certificates, git, ccache, python3. Caveat: `debian:bookworm` tag and apt packages are not digest-pinned; record the image ID. |
+| M3A BusyBox | Orchard release `dev-20261225.2229` `tool-components.tar.gz` | Archive SHA-256 `30e051ef4c0dd5a95b8e78338dbec493afefd7b66e70401fd2a7cffa1c2c0fbd`; inner `components/boot/busybox` SHA-256 `61781806ad3650b0b9d2b3fc6971e2bffdca967af1a95375abd0578bafff14fb`, 1,846,504 bytes, static AArch64 ELF64, `PT_LOAD` aligned to 64 KiB. |
+| Initramfs builder | `scripts/mk_initramfs.py` | Deterministic newc + gzip (sorted entries, owner 0:0, mtime 0, gzip mtime 0, no file name). |
 | AOSP/GSI build | Pinned AOSP build container or manifest revision | Record image digest and repo manifest revision. |
 
 `scripts/host-doctor.sh` prints the versions it finds. Save the output with each milestone's evidence. It does not install tools.
@@ -162,6 +165,8 @@ List any accepted difference explicitly. Examples: build timestamps, APK signing
 | Upstream pin schema | `python3 scripts/verify_pins.py` | None; warnings only |
 | Show unpinned entries | `python3 scripts/verify_pins.py --require` | Every real build |
 | Hash tool self-test | `python3 scripts/hash_tree.py --self-test` | CI |
+| Initramfs builder self-test | `python3 scripts/mk_initramfs.py --self-test` | CI |
+| Kernel driver state (no network) | `build-drivers/kernel.sh --check` | M3A build host setup |
 | Static suite | `scripts/verify.sh` | Commits |
 | Host readiness | `scripts/host-doctor.sh` | Host setup |
 | Two-build compare | `python3 scripts/hash_tree.py <a> --compare <b>/SHA256SUMS` | Gate G4B and any reproducible artifact claim |
