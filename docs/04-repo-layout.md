@@ -39,9 +39,11 @@ a13-iphone11-rd/
 │   ├── verify_repo.py
 │   ├── verify_blobs.py
 │   ├── verify_pins.py
+│   ├── verify_boot_pins.py
 │   ├── hash_tree.py
 │   └── mk_initramfs.py
 ├── build-drivers/
+│   ├── boot-pins.sh
 │   ├── loader.sh
 │   └── kernel.sh
 ├── manifests/
@@ -61,7 +63,7 @@ a13-iphone11-rd/
 └── logs/                 generated, gitignored
 ```
 
-`build-drivers/` holds one pinned driver per stage. `loader.sh` is present for M2 (D-005): it builds the N104 boot set with the pinned Orchard CLI and can start m1n1 on the phone. `kernel.sh` is present for M3A (D-006): it builds the pinned 7.4.0 kernel, N104 DTB, and initramfs in the pinned clang-19 toolchain container and fails closed without it. `scripts/build.sh <stage>` fails closed for stages without a driver.
+`build-drivers/` holds one pinned driver per stage. `loader.sh` is present for M2 (D-005): it builds the N104 boot set with the pinned Orchard CLI and can start m1n1 on the phone. `kernel.sh` is present for M3A (D-006): it builds the pinned 7.4.0 kernel, N104 DTB, and initramfs in the pinned clang-19 toolchain container and fails closed without it. The Orchard CLI, Orchard data, and m1n1 pins live once in `build-drivers/boot-pins.sh`; both drivers source it, and `scripts/verify_boot_pins.py` checks the values against `manifests/upstreams.json`. `scripts/build.sh <stage>` fails closed for stages without a driver.
 
 ## Directory ownership
 

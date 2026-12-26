@@ -36,7 +36,7 @@ Public A13 projects keep Apple's iBSS in the chain and start their own code at m
 
 ## M2 payload (pinned)
 
-`build-drivers/loader.sh` is the pinned M2 driver (D-005):
+`build-drivers/loader.sh` is the pinned M2 driver (D-005). Its Orchard CLI, Orchard data, and m1n1 pins come from `build-drivers/boot-pins.sh`, shared with `build-drivers/kernel.sh`:
 
 1. It runs the repository, pin, and blob checks.
 2. It downloads the pinned `orchard v0.4.57` release binary (tools commit `64eead0`) and checks its SHA-256.

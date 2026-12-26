@@ -15,8 +15,12 @@ run python3 scripts/verify_repo.py
 run python3 scripts/verify_blobs.py
 run python3 scripts/verify_blobs.py --self-test
 run python3 scripts/verify_pins.py
+run python3 scripts/verify_boot_pins.py
 run python3 scripts/hash_tree.py --self-test
 run python3 scripts/mk_initramfs.py --self-test
+run bash -n build-drivers/boot-pins.sh
+run bash -n build-drivers/loader.sh
+run bash -n build-drivers/kernel.sh
 run bash -n scripts/build.sh
 run bash -n scripts/host-doctor.sh
 run bash -n scripts/verify.sh

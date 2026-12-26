@@ -31,7 +31,7 @@ This directory holds our kernel config fragments, patch series, initramfs init s
 
 ## Build inputs (pinned)
 
-`build-drivers/kernel.sh` is the M3A kernel driver (decision D-006). It vendors nothing; build state goes under `out/kernel-work/` (gitignored).
+`build-drivers/kernel.sh` is the M3A kernel driver (decision D-006). It vendors nothing; build state goes under `out/kernel-work/` (gitignored). Its Orchard CLI, Orchard data, and m1n1 boot pins come from `build-drivers/boot-pins.sh`, shared with `build-drivers/loader.sh`.
 
 | Input | Pin | Check in the driver |
 |---|---|---|

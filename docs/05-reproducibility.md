@@ -95,8 +95,8 @@ Record the exact versions used. Public A13 work gives these reference values:
 
 | Tool | Public reference | Note |
 |---|---|---|
-| orchard CLI | v0.4.57, tools commit `64eead0` | Downloaded by `build-drivers/loader.sh` from the pinned release; SHA-256 checked for Linux x86_64, Linux aarch64, and macOS. Reports `orchard 0.4.57 (64eead0d120b)`. Also fetched and hash-checked by `build-drivers/kernel.sh --boot` for the M3A handoff. |
-| m1n1 (ibss Mach-O) | `m1n1-idevice.macho`, Orchard release `dev-20261225.2229` | SHA-256 `211c6ac268ecc7ec9661a49c7fa20345fdb7e5557269076c77a8281896eaa7a4`, 1,114,112 bytes; same build as m1n1 source `5d9b9a0`; passed to `orchard run --m1n1` by `build-drivers/loader.sh`. `build-drivers/kernel.sh --boot` uses the same pin for the M3A Linux handoff. |
+| orchard CLI | v0.4.57, tools commit `64eead0` | Downloaded by `build-drivers/loader.sh` from the pinned release; SHA-256 checked for Linux x86_64, Linux aarch64, and macOS. Reports `orchard 0.4.57 (64eead0d120b)`. Also fetched and hash-checked by `build-drivers/kernel.sh --boot` for the M3A handoff. Pins live in `build-drivers/boot-pins.sh`, shared by both drivers; `scripts/verify_boot_pins.py` checks them against `manifests/upstreams.json`. |
+| m1n1 (ibss Mach-O) | `m1n1-idevice.macho`, Orchard release `dev-20261225.2229` | SHA-256 `211c6ac268ecc7ec9661a49c7fa20345fdb7e5557269076c77a8281896eaa7a4`, 1,114,112 bytes; same build as m1n1 source `5d9b9a0`; passed to `orchard run --m1n1` by `build-drivers/loader.sh`. `build-drivers/kernel.sh --boot` uses the same pin from the shared `build-drivers/boot-pins.sh` for the M3A Linux handoff. |
 | `ipsw` | 3.1.714 | Cascadia reports that this version adds an IMG4 compression record that its pack step repairs. Treat other versions as a new variable. |
 | Pico SDK | 2.2.0, commit `a1438dff1d38bd9c65dbd693f0e5db4b9ae91779` | From the `usbliter8` README, only if the project builds the tool itself after license review. |
 | ARM toolchain | 15.2.Rel1 | From the `usbliter8` README. |
@@ -164,6 +164,7 @@ List any accepted difference explicitly. Examples: build timestamps, APK signing
 | Blob checker self-test | `python3 scripts/verify_blobs.py --self-test` | CI |
 | Upstream pin schema | `python3 scripts/verify_pins.py` | None; warnings only |
 | Show unpinned entries | `python3 scripts/verify_pins.py --require` | Every real build |
+| Shared Orchard/m1n1 boot pins | `python3 scripts/verify_boot_pins.py` | M2 and M3A boot paths |
 | Hash tool self-test | `python3 scripts/hash_tree.py --self-test` | CI |
 | Initramfs builder self-test | `python3 scripts/mk_initramfs.py --self-test` | CI |
 | Kernel driver state (no network) | `build-drivers/kernel.sh --check` | M3A build host setup |
