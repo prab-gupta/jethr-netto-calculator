@@ -43,6 +43,7 @@ REQUIRED_PATHS = [
     "manifests/upstreams.json",
     "lab/README.md",
     "lab/evidence-template.md",
+    "lab/m1-record-template.md",
     "external/README.md",
     "external/blobs/.gitkeep",
 ]

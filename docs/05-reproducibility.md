@@ -164,7 +164,7 @@ List any accepted difference explicitly. Examples: build timestamps, APK signing
 | Blob checker self-test | `python3 scripts/verify_blobs.py --self-test` | CI |
 | Upstream pin schema | `python3 scripts/verify_pins.py` | None; warnings only |
 | Show unpinned entries | `python3 scripts/verify_pins.py --require` | Every real build |
-| Shared Orchard/m1n1 boot pins | `python3 scripts/verify_boot_pins.py` | M2 and M3A boot paths |
+| Shared Orchard/m1n1 boot pins and M3 kernel pins | `python3 scripts/verify_boot_pins.py` | M2 and M3A boot paths |
 | Hash tool self-test | `python3 scripts/hash_tree.py --self-test` | CI |
 | Initramfs builder self-test | `python3 scripts/mk_initramfs.py --self-test` | CI |
 | Kernel driver state (no network) | `build-drivers/kernel.sh --check` | M3A build host setup |

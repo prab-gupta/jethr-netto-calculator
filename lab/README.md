@@ -44,5 +44,6 @@ This directory holds lab rules and record templates. It does not hold device ide
 ## Files
 
 - [evidence-template.md](evidence-template.md) — run record format.
+- [m1-record-template.md](m1-record-template.md) — M1 host-input record format.
 
 See [docs/06-open-questions-and-lab.md](../docs/06-open-questions-and-lab.md) for the full hardware and software list.
