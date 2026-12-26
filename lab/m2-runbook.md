@@ -47,7 +47,9 @@ Do not add a new loader or patch of your own.
 ## Stop rules (from D-001)
 
 - Battery reaches 45 °C, or the phone is unusually hot, smells, smokes, swells, or lifts at the screen: stop and disconnect.
+- Charge falls below 30 % during the session: stop, recharge to 30-80 %, and log it.
 - Any sign of a storage write, or the phone will not leave recovery/DFU: stop and restore stock iOS.
+- Stock iOS does not boot after power-cycling without the board: stop and restore stock iOS.
 - Two cold-start sessions in a row fail at the same stage: stop the campaign and write the finding.
 - Entry tool will not produce `PWND` after 3 attempts in a session: end the session and log it.
 
