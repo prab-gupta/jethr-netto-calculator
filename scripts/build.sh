@@ -34,11 +34,12 @@ fi
 stage="$1"
 shift
 dry_run=0
+driver_args=()
 while [[ "$#" -gt 0 ]]; do
     case "$1" in
         --dry-run) dry_run=1 ;;
         -h|--help) usage; exit 0 ;;
-        *) echo "ERROR: unknown option: $1" >&2; usage >&2; exit 64 ;;
+        *) driver_args+=("$1") ;;
     esac
     shift
 done
@@ -102,4 +103,4 @@ if [[ ! -x "$driver" ]]; then
     exit 2
 fi
 
-exec "$driver"
+exec "$driver" "${driver_args[@]}"

@@ -72,6 +72,7 @@ sha256_of() {
 static_checks() {
     python3 scripts/verify_repo.py
     python3 scripts/verify_pins.py --require
+    python3 scripts/verify_boot_pins.py
     python3 scripts/verify_blobs.py
     if [[ ! -x scripts/build.sh || ! -x scripts/host-doctor.sh ]]; then
         die "scripts are not executable in this checkout"
