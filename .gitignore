@@ -1,44 +1,36 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-
-# testing
-/coverage
-
-# next.js
-/.next/
+# Generated build output
 /out/
+/logs/
 
-# production
-/build
+# Local-only inputs and tool checkouts
+/external/*
+!/external/README.md
+!/external/blobs/
+/external/blobs/*
+!/external/blobs/.gitkeep
 
-# misc
+# Apple firmware and image formats
+*.ipsw
+*.im4p
+*.img4
+*.im4m
+*.shsh
+*.shsh2
+*.dmg
+*.sep
+*.dfu
+
+# Entry-tool firmware and binaries
+*.uf2
+usbliter8/
+
+# Python and editor files
+__pycache__/
+*.pyc
 .DS_Store
+
+# Secrets and local environment
+.env
+.env.*
 *.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env*
-
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-
-# Local Netlify folder
-.netlify
+*.key

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "policy": {
+    "commit_blobs": false,
+    "allowed_redistribution": [
+      "user-supplied-only"
+    ],
+    "note": "Local-only inputs. Register extracted files under external/blobs/ with verify_blobs.py. Apple firmware, SHSH/IM4M, and calibration files are never committed."
+  },
+  "blobs": []
+}

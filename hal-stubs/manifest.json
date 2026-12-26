@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "target": "n104",
+  "android_baseline": "16",
+  "policy": {
+    "default": "FAIL_CLOSED",
+    "fake_success": false,
+    "sep_access": false,
+    "modem_access": false,
+    "persistent_storage": false
+  },
+  "required_software_paths": [
+    {
+      "component": "display-presenter",
+      "strategy": "simpledrm/fbdev CPU presenter or DRM composer decided at G4A",
+      "status": "planned"
+    },
+    {
+      "component": "graphics-allocator",
+      "strategy": "CPU-visible buffers only",
+      "status": "planned"
+    },
+    {
+      "component": "gles",
+      "strategy": "ANGLE over SwiftShader Vulkan (SwANGLE)",
+      "status": "planned"
+    },
+    {
+      "component": "input-touch",
+      "strategy": "Linux evdev touch events with per-unit calibration",
+      "status": "planned"
+    },
+    {
+      "component": "data",
+      "strategy": "tmpfs /data; no raw NVMe writes",
+      "status": "planned"
+    }
+  ],
+  "stubs": [
+    {
+      "id": "internal-audio",
+      "blocks": "speaker, microphone, voice path",
+      "behavior": "return UNSUPPORTED; no fake audio",
+      "status": "planned"
+    },
+    {
+      "id": "camera",
+      "blocks": "rear and front cameras",
+      "behavior": "return UNSUPPORTED; do not start a camera provider",
+      "status": "planned"
+    },
+    {
+      "id": "cellular",
+      "blocks": "modem, SIM, calls, SMS, mobile data",
+      "behavior": "return UNSUPPORTED; no modem initialization",
+      "status": "planned"
+    },
+    {
+      "id": "gnss",
+      "blocks": "location satellite receiver",
+      "behavior": "return UNSUPPORTED",
+      "status": "planned"
+    },
+    {
+      "id": "nfc",
+      "blocks": "NFC controller",
+      "behavior": "return UNSUPPORTED",
+      "status": "planned"
+    },
+    {
+      "id": "biometrics",
+      "blocks": "Face ID and SEP-backed biometrics",
+      "behavior": "return UNSUPPORTED; never call SEP services",
+      "status": "planned"
+    },
+    {
+      "id": "vibrator",
+      "blocks": "Taptic Engine and haptics",
+      "behavior": "return UNSUPPORTED",
+      "status": "planned"
+    },
+    {
+      "id": "sensors",
+      "blocks": "accelerometer, gyroscope, ambient light",
+      "behavior": "return UNSUPPORTED",
+      "status": "planned"
+    },
+    {
+      "id": "native-gpu",
+      "blocks": "GPU acceleration, hardware video decode",
+      "behavior": "return UNSUPPORTED; all rendering goes through SwANGLE on CPU",
+      "status": "planned"
+    }
+  ]
+}
