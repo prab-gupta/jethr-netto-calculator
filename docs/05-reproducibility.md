@@ -96,6 +96,7 @@ Record the exact versions used. Public A13 work gives these reference values:
 | Tool | Public reference | Note |
 |---|---|---|
 | orchard CLI | v0.4.57, tools commit `64eead0` | Downloaded by `build-drivers/loader.sh` from the pinned release; SHA-256 checked for Linux x86_64, Linux aarch64, and macOS. Reports `orchard 0.4.57 (64eead0d120b)`. |
+| m1n1 (ibss Mach-O) | `m1n1-idevice.macho`, Orchard release `dev-20261225.2229` | SHA-256 `211c6ac268ecc7ec9661a49c7fa20345fdb7e5557269076c77a8281896eaa7a4`, 1,114,112 bytes; same build as m1n1 source `5d9b9a0`; passed to `orchard run --m1n1` by `build-drivers/loader.sh`. |
 | `ipsw` | 3.1.714 | Cascadia reports that this version adds an IMG4 compression record that its pack step repairs. Treat other versions as a new variable. |
 | Pico SDK | 2.2.0, commit `a1438dff1d38bd9c65dbd693f0e5db4b9ae91779` | From the `usbliter8` README, only if the project builds the tool itself after license review. |
 | ARM toolchain | 15.2.Rel1 | From the `usbliter8` README. |

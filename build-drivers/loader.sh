@@ -20,6 +20,13 @@ ORCHARD_TOOLS_COMMIT="64eead0d120bf3f1c2779ed0c4df582ea017a6e7"
 ORCHARD_TOOLS_VERSION_TEXT="orchard 0.4.57 (64eead0d120b)"
 ORCHARD_DATA_COMMIT="b4ed40327ba58154fc692c851d601994080092a2"
 ORCHARD_DATA_URL="https://github.com/OrchardLinux/orchard.git"
+# Pinned m1n1 Mach-O for the ibss route, from the Orchard build that matches
+# the pinned data commit (dev-20261225.2229: orchard b4ed403, m1n1 5d9b9a0).
+ORCHARD_BUILD_TAG="dev-20261225.2229"
+M1N1_ASSET="m1n1-idevice.macho"
+M1N1_URL="https://github.com/OrchardLinux/orchard/releases/download/$ORCHARD_BUILD_TAG/$M1N1_ASSET"
+M1N1_SHA256="211c6ac268ecc7ec9661a49c7fa20345fdb7e5557269076c77a8281896eaa7a4"
+M1N1_BYTES=1114112
 BOARD="n104"
 CHAIN="iboot"
 IPSW_EXPECT="18.6.2 (22G100)"
@@ -33,6 +40,7 @@ SHA_MACOS="e32e298d4a4f0f05fa72db3c9d92004180d5a0725b84b92923fc14a15f72cce9"
 WORK="$ROOT/out/loader/work"
 TOOLS="$WORK/tools"
 ORCHARD_BIN="$TOOLS/orchard"
+M1N1_MACHO="$TOOLS/$M1N1_ASSET"
 DATA="$WORK/orchard-data"
 CACHE="$WORK/cache"
 FW_BUILD="$WORK/fw-build"
@@ -45,9 +53,10 @@ usage() {
 Usage: build-drivers/loader.sh [--prepare | --check | --boot]
 
   --prepare   Build the pinned M2 payload in out/loader/payload (default).
-              Needs network for the pinned fetches (Orchard CLI release,
-              Orchard data commit, Apple 18.6.2 / 22G100 byte ranges).
-              Does not touch any device.
+              Also fetches the pinned m1n1 Mach-O for --boot. Needs network
+              for the pinned fetches (Orchard CLI release, Orchard data
+              commit, m1n1-idevice.macho from dev-20261225.2229, Apple
+              18.6.2 / 22G100 byte ranges). Does not touch any device.
   --check     Run the static checks and report the state of the pinned
               tool, data, and payload. No network, no build.
   --boot      Prepare the payload, then run the M2 handoff on the attached
@@ -74,7 +83,6 @@ sha256_of() {
 }
 
 static_checks() {
-    chmod +x scripts/verify.sh 2>/dev/null || true
     python3 scripts/verify_repo.py
     python3 scripts/verify_pins.py --require
     python3 scripts/verify_blobs.py
@@ -132,36 +140,75 @@ ensure_data() {
     [[ "$head" == "$ORCHARD_DATA_COMMIT" ]] || die "orchard data commit mismatch: $head"
 }
 
+macho_ok() {
+    python3 - "$1" <<'PY'
+import struct, sys
+head = open(sys.argv[1], "rb").read(8)
+if len(head) < 8:
+    raise SystemExit(1)
+magic, cputype = struct.unpack("<II", head)
+raise SystemExit(0 if (magic == 0xFEEDFACF and cputype == 0x0100000C) else 1)
+PY
+}
+
+ensure_m1n1() {
+    mkdir -p "$TOOLS"
+    if [[ -f "$M1N1_MACHO" && "$(sha256_of "$M1N1_MACHO")" == "$M1N1_SHA256" ]]; then
+        :
+    else
+        say "fetching pinned m1n1 Mach-O $M1N1_ASSET ($ORCHARD_BUILD_TAG)"
+        rm -f "$M1N1_MACHO"
+        curl -fsSL --max-time 180 -o "$M1N1_MACHO" "$M1N1_URL" \
+            || die "download failed: $M1N1_ASSET $ORCHARD_BUILD_TAG"
+    fi
+    local actual size
+    actual="$(sha256_of "$M1N1_MACHO")"
+    [[ "$actual" == "$M1N1_SHA256" ]] || die "m1n1 Mach-O sha256 mismatch: $actual"
+    size="$(wc -c < "$M1N1_MACHO" | tr -d ' ')"
+    [[ "$size" == "$M1N1_BYTES" ]] || die "m1n1 Mach-O size mismatch: $size (expected $M1N1_BYTES)"
+    macho_ok "$M1N1_MACHO" || die "m1n1 file is not a 64-bit arm64 Mach-O: $M1N1_MACHO"
+}
+
 im4m_args() {
+    # Schema checked by scripts/verify_blobs.py before this runs: top-level
+    # "schema": 1, "policy", and "blobs" (list of entries). An entry with
+    # role == "im4m" points at external/blobs/<path>.
     IM4M_ARGS=()
+    IM4M_DEFAULT=1
+    IM4M_SOURCE="orchard pinned chip manifest (0x8015 for 0x8030, sha256 f60f1a7e963a6b42ee534fc8ebafd4eb6e16762e647fe38aa3a7b87da0fc3479)"
     if [[ -n "${IM4M_FILE:-}" ]]; then
         [[ -f "$IM4M_FILE" ]] || die "IM4M_FILE is not a file: $IM4M_FILE"
+        IM4M_DEFAULT=0
         IM4M_SOURCE="operator file: $IM4M_FILE"
         IM4M_ARGS=(--im4m "$IM4M_FILE")
         return 0
     fi
     local local_im4m
-    local_im4m="$(python3 - <<'PY'
-import json
+    if ! local_im4m="$(python3 - <<'PY'
+import json, sys
 from pathlib import Path
-p = Path("manifests/blobs.json")
-try:
-    data = json.loads(p.read_text(encoding="utf-8"))
-except Exception:
-    raise SystemExit(0)
-for entry in data.get("blobs", []):
-    if isinstance(entry, dict) and entry.get("role") == "im4m":
-        print(entry.get("path", ""))
-        break
+data = json.loads(Path("manifests/blobs.json").read_text(encoding="utf-8"))
+blobs = data.get("blobs")
+if not isinstance(blobs, list):
+    sys.exit("manifests/blobs.json has no blobs list")
+paths = [e.get("path") for e in blobs if isinstance(e, dict) and e.get("role") == "im4m"]
+if len(paths) > 1:
+    sys.exit("manifests/blobs.json lists more than one im4m blob; keep one or set IM4M_FILE")
+if len(paths) == 1:
+    path = paths[0]
+    if not isinstance(path, str) or not path:
+        sys.exit("the im4m blob entry has no path")
+    print(path)
 PY
-)"
+)"; then
+        die "cannot select the local im4m blob from manifests/blobs.json"
+    fi
     if [[ -n "$local_im4m" ]]; then
         local path="$ROOT/external/blobs/$local_im4m"
         [[ -f "$path" ]] || die "IM4M listed in manifests/blobs.json is missing: external/blobs/$local_im4m"
+        IM4M_DEFAULT=0
         IM4M_SOURCE="local blob: $local_im4m"
         IM4M_ARGS=(--im4m "$path")
-    else
-        IM4M_SOURCE="orchard bundled chip manifest (pin checked by orchard)"
     fi
 }
 
@@ -199,6 +246,7 @@ build_payload() {
         echo "orchard CLI: $ORCHARD_TOOLS_VERSION $ORCHARD_TOOLS_COMMIT ($ASSET sha256 $ASSET_SHA)"
         echo "orchard data: $ORCHARD_DATA_COMMIT"
         echo "im4m: $IM4M_SOURCE"
+        echo "m1n1 Mach-O (--boot, not in payload): $M1N1_ASSET $ORCHARD_BUILD_TAG sha256 $M1N1_SHA256 bytes $M1N1_BYTES"
         echo "files:"
         sed 's/^/  /' "$SUMS"
     } > "$BUILD_INFO"
@@ -218,6 +266,15 @@ check_state() {
     else
         echo "orchard data: not fetched yet ($DATA)"
     fi
+    if [[ -f "$M1N1_MACHO" ]]; then
+        if [[ "$(sha256_of "$M1N1_MACHO")" == "$M1N1_SHA256" ]]; then
+            echo "m1n1 Mach-O: ok ($M1N1_ASSET $ORCHARD_BUILD_TAG)"
+        else
+            echo "m1n1 Mach-O: sha256 mismatch"
+        fi
+    else
+        echo "m1n1 Mach-O: not fetched yet ($M1N1_MACHO)"
+    fi
     if [[ -f "$SUMS" && -d "$PAYLOAD" ]]; then
         if python3 scripts/hash_tree.py "$PAYLOAD" --compare "$SUMS" >/dev/null 2>&1; then
             echo "payload: ok ($PAYLOAD)"
@@ -230,11 +287,17 @@ check_state() {
 }
 
 boot_device() {
+    [[ -f "$M1N1_MACHO" ]] || die "pinned m1n1 Mach-O is missing: $M1N1_MACHO"
+    say "m1n1: local pinned Mach-O $M1N1_ASSET ($ORCHARD_BUILD_TAG, sha256 $M1N1_SHA256)"
+    say "note: orchard run still looks up its newest dev build for the published m1n1-idevice.macho; with --m1n1 given, the bytes sent are this pinned file"
+    if [[ "$IM4M_DEFAULT" -eq 0 ]]; then
+        say "note: the run signs the ibss boot with orchard's pinned chip manifest, not with $IM4M_SOURCE; that override applies to out/loader/payload only"
+    fi
     say "M2 handoff: waiting for the N104 in pwned DFU mode (usbliter8 board)"
     say "if no device appears, check DFU steps, RP2350 board, and the short Lightning-to-USB-A cable"
     set +e
     ORCHARD_PWNED_DFU_SECONDS="${ORCHARD_PWNED_DFU_SECONDS:-600}" \
-        "$ORCHARD_BIN" --data "$DATA" --cache "$CACHE" run --boot ibss --bare --device "$BOARD"
+        "$ORCHARD_BIN" --data "$DATA" --cache "$CACHE" run --boot ibss --bare --device "$BOARD" --m1n1 "$M1N1_MACHO"
     local rc=$?
     set -e
     if [[ "$rc" -ne 0 ]]; then
@@ -266,6 +329,7 @@ fi
 platform
 ensure_orchard
 ensure_data
+ensure_m1n1
 im4m_args
 check_recipe
 build_payload
@@ -279,6 +343,7 @@ if [[ "$MODE" == "boot" ]]; then
     boot_device
 else
     echo
+    say "m1n1 for --boot: $M1N1_MACHO"
     echo "Device day:"
     echo "  1. Flash the RP2350 board with the matching UF2 from external/usbliter8/rp2350/ (loader/entry-tool.md)."
     echo "  2. Read lab/m2-runbook.md and check the stop rules."

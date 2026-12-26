@@ -9,8 +9,8 @@ Goal of M2: reach the m1n1 console on `N104-01` with the published A13 path. No 
 - [ ] Restore path is ready (Mac or PC with Finder/iTunes, known-good Lightning cable).
 - [ ] `N104-01` is added to [lab/device-register.md](device-register.md).
 - [ ] RP2350 board is flashed with the matching UF2 from [loader/entry-tool.md](../loader/entry-tool.md); board type and SHA-256 are recorded.
-- [ ] Host has Python 3, `git`, `curl`, and network for the pinned fetches (Orchard CLI release, Orchard data commit, Apple 18.6.2 / 22G100 byte ranges). M3 and later need `ipsw` 3.1.714, `irecovery`, `dtc`, Docker/Podman, and clang/Rust.
-- [ ] Optional: a saved `iPhone12,1` SHSH blob whose IM4M has `rdtr`, `rtsc`, and `rkrn`. On the Orchard route the bundled chip manifest is the default (D-003 addendum). If you use your own, register the file in `manifests/blobs.json` with role `im4m`, or set `IM4M_FILE=/path/to/im4m`.
+- [ ] Host has Python 3, `git`, `curl`, and network for the pinned fetches (Orchard CLI release, Orchard data commit, pinned m1n1 Mach-O, Apple 18.6.2 / 22G100 byte ranges). M3 and later need `ipsw` 3.1.714, `irecovery`, `dtc`, Docker/Podman, and clang/Rust.
+- [ ] Optional: a saved `iPhone12,1` SHSH blob whose IM4M has `rdtr`, `rtsc`, and `rkrn`. On the Orchard route the bundled chip manifest is the default (D-003 addendum). If you use your own, register the file in `manifests/blobs.json` with role `im4m`, or set `IM4M_FILE=/path/to/im4m`. This override applies to `out/loader/payload` only; `--boot` always uses orchard's pinned chip manifest.
 - [ ] DCSD serial cable (if available) at 115200 8N1, or the framebuffer photo/log plan is set. Early failures without a serial cable are blind.
 - [ ] Run `./scripts/build.sh loader` and save the output. `out/loader/SHA256SUMS` must exist. Then run `./scripts/verify.sh` and save the output.
 - [ ] Create the evidence folder: `logs/G2-<YYYYMMDD>-<NN>/`.
@@ -24,7 +24,7 @@ scripts/build.sh loader            # host prep: build and hash the pinned payloa
 build-drivers/loader.sh --boot     # device day: wait for pwned DFU, start m1n1 alone
 ```
 
-What the driver does: `orchard fw build n104 --chain iboot` with pinned Orchard data `b4ed403` and pinned CLI `v0.4.57` (tools `64eead0`, SHA-256 checked), then `orchard run --boot ibss --bare --device n104`. The boot set is: `usbliter8` → iOS 18.6.2 / 22G100 iBSS patched with the A12 anchor patcher → N104 DeviceTree, empty trust cache, IM4M → m1n1. See D-003 and D-005.
+What the driver does: it checks pins and blobs, downloads the pinned Orchard CLI `v0.4.57` (tools `64eead0`, SHA-256 checked), Orchard data `b4ed403`, and m1n1 Mach-O `m1n1-idevice.macho` from `dev-20261225.2229` (SHA-256 checked); runs `orchard fw build n104 --chain iboot`; then runs `orchard run --boot ibss --bare --device n104 --m1n1 <pinned Mach-O>`. Orchard still looks up its newest dev build for the published `m1n1-idevice.macho`, but with `--m1n1` the bytes sent are the pinned local file. The boot set is: `usbliter8` → iOS 18.6.2 / 22G100 iBSS patched with the A12 anchor patcher → N104 DeviceTree, empty trust cache, IM4M → m1n1. See D-003 and D-005.
 
 Reference recipes (do not mix):
 
@@ -39,7 +39,7 @@ Do not add a new loader or patch of your own.
 2. Connect the flashed RP2350 board to the host, then put the phone in DFU mode on the board. Record each entry attempt.
 3. Start the host-side boot: `build-drivers/loader.sh --boot`. It waits up to `ORCHARD_PWNED_DFU_SECONDS` (default 600 s) for a phone in pwned DFU mode (`usbliter8`).
 4. Trigger and confirm the `PWND` marker. If it does not appear after 3 attempts, end the session and log it. Do not change the boot chain.
-5. The driver sends the chain: patched iBSS, N104 DeviceTree, empty trust cache, m1n1 as the restore kernelcache, with the orchard bundled chip manifest (or your IM4M if set).
+5. The driver sends the chain: patched iBSS, N104 DeviceTree, empty trust cache, m1n1 as the restore kernelcache, with the orchard pinned chip manifest. The m1n1 sent is the pinned local `m1n1-idevice.macho`; an IM4M override applies to `out/loader/payload` only.
 6. Capture the stage markers and the full log up to the m1n1 banner. Stop here. Do not continue to Linux in M2. The orchard run log is in `~/.cache/orchard/logs/` on Linux and macOS.
 7. Power the phone off. Disconnect the board. Power it on normally and confirm stock iOS boots.
 8. Write `logs/G2-<YYYYMMDD>-<NN>/record.md` from [evidence-template.md](evidence-template.md). Redact ECID, serial numbers, and MAC addresses before sharing.

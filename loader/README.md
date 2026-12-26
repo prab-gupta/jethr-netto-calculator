@@ -27,10 +27,10 @@ Public A13 projects keep Apple's iBSS in the chain and start their own code at m
 | Input | Origin | Committed? | Checked by |
 |---|---|---|---|
 | Patched iBSS | Built on the host from Apple's 18.6.2 / 22G100 files by the pinned Orchard recipe | No | `out/loader/SHA256SUMS` |
-| IM4M | Orchard bundled chip manifest, or a saved `iPhone12,1` SHSH via `IM4M_FILE` / local `im4m` blob | No | `out/loader/SHA256SUMS`; `manifests/blobs.json` for a local blob |
+| IM4M | Orchard pinned chip manifest (`0x8015` for `0x8030`), or a saved `iPhone12,1` SHSH via `IM4M_FILE` / local `im4m` blob for the built payload | No | `out/loader/SHA256SUMS`; `manifests/blobs.json` for a local blob |
 | DeviceTree | Built from Apple's 18.6.2 / 22G100 files | No | `out/loader/SHA256SUMS` |
 | Trust cache | Built from Apple's 18.6.2 / 22G100 files (empty trust cache) | No | `out/loader/SHA256SUMS` |
-| m1n1 | Pinned upstream source, built locally | No binaries | `manifests/upstreams.json` |
+| m1n1 | `m1n1-idevice.macho` from Orchard release `dev-20261225.2229` (m1n1 source `5d9b9a0`), passed to `--boot` with `--m1n1` | No binaries | Driver SHA-256, size, Mach-O check; `manifests/upstreams.json` |
 | Linux and initramfs | Built in M3 | No binaries | `out/` hashes |
 | External entry tool | Mirror or reviewed source, external to this repo | No | Run record and tool provenance note |
 
@@ -41,8 +41,9 @@ Public A13 projects keep Apple's iBSS in the chain and start their own code at m
 1. It runs the repository, pin, and blob checks.
 2. It downloads the pinned `orchard v0.4.57` release binary (tools commit `64eead0`) and checks its SHA-256.
 3. It fetches `OrchardLinux/orchard` at `b4ed403` into `out/loader/work/orchard-data`.
-4. It runs `orchard fw build n104 --chain iboot` (with `--im4m` when `IM4M_FILE` or a local `im4m` blob is set).
-5. It copies the 5 boot files to `out/loader/payload/` and writes `out/loader/SHA256SUMS` with `scripts/hash_tree.py`.
+4. It downloads `m1n1-idevice.macho` from release `dev-20261225.2229` and checks its SHA-256, size, and 64-bit arm64 Mach-O header.
+5. It runs `orchard fw build n104 --chain iboot` (with `--im4m` when `IM4M_FILE` or one local `im4m` blob in `manifests/blobs.json` is set).
+6. It copies the 5 boot files to `out/loader/payload/` and writes `out/loader/SHA256SUMS` with `scripts/hash_tree.py`.
 
 Expected files: `ibss.img4`, `ibss.raw`, `devicetree.img4`, `trustcache.img4`, `im4m.der`.
 
@@ -54,10 +55,12 @@ build-drivers/loader.sh --check    # report pinned tool, data, and payload state
 build-drivers/loader.sh --boot     # device day: prepare, then start m1n1 on the attached N104
 ```
 
-`--boot` runs `orchard run --boot ibss --bare --device n104`. The phone must be in pwned DFU mode, entered by the external `usbliter8` RP2350 board.
+`--boot` runs `orchard run --boot ibss --bare --device n104 --m1n1 out/loader/work/tools/m1n1-idevice.macho`. The phone must be in pwned DFU mode, entered by the external `usbliter8` RP2350 board.
+
+`orchard run` builds the ibss boot chain from the pinned data recipe and the pinned chip manifest. Its ibss path still looks up Orchard's newest dev build for the published `m1n1-idevice.macho`; the driver passes `--m1n1`, so the bytes sent are the pinned local Mach-O. `IM4M_FILE` and local `im4m` blobs apply to `out/loader/payload` only; `--boot` uses the pinned chip manifest.
 
 ## Status
 
 - Chain design: `PUBLIC` reference, `UNVERIFIED` locally.
-- Build driver: `build-drivers/loader.sh` present. Host check on 2026-12-26 built the 5 N104 boot files with the pinned Orchard CLI and data, no phone. Device boot is `UNVERIFIED`.
+- Build driver: `build-drivers/loader.sh` present. Host check on 2026-12-26 built the 5 N104 boot files with the pinned Orchard CLI, data, and m1n1 Mach-O, no phone. Device boot is `UNVERIFIED`.
 - See [chain-of-trust.md](chain-of-trust.md) and [docs/03-milestones.md](../docs/03-milestones.md).
