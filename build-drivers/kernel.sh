@@ -5,10 +5,14 @@
 #   defconfig and DTB in the pinned clang-19 toolchain container, package the
 #   M3A initramfs, and write out/kernel/ with SHA256SUMS. Fails closed when
 #   the container toolchain is not available.
-# --check: run the static checks and report pinned inputs and host tools.
-#   No network and no build.
+# --check: run the static checks and report pinned inputs, boot tools, and
+#   host tools. No network and no build.
+# --boot:  device day only. Verify out/kernel/ against SHA256SUMS and pins,
+#   fetch/check the pinned Orchard CLI, Orchard data, and m1n1 Mach-O, then
+#   run the M3A Linux handoff on the attached N104 over the ibss route.
+#   Needs no container engine and never runs an unverified payload.
 #
-# Pins live in manifests/upstreams.json and docs/07-decisions.md (D-006).
+# Pins live in manifests/upstreams.json and docs/07-decisions.md (D-005, D-006).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -36,6 +40,19 @@ BUSYBOX_SHA256="61781806ad3650b0b9d2b3fc6971e2bffdca967af1a95375abd0578bafff14fb
 BUSYBOX_BYTES=1846504
 TOOLCHAIN_TAG="a13-kernel-toolchain:b4ed403"
 
+# Boot pins (same as build-drivers/loader.sh, D-005).
+ORCHARD_TOOLS_VERSION="v0.4.57"
+ORCHARD_TOOLS_COMMIT="64eead0d120bf3f1c2779ed0c4df582ea017a6e7"
+ORCHARD_TOOLS_VERSION_TEXT="orchard 0.4.57 (64eead0d120b)"
+SHA_LINUX_X86_64="2140d570253d3780d9f187b54b9996364d890a10f3afb04044e208fad6e3acfc"
+SHA_LINUX_AARCH64="0c16e26960cc3a0e90ffba0268bed60470623d14817ded37515b7e025f90f2e0"
+SHA_MACOS="e32e298d4a4f0f05fa72db3c9d92004180d5a0725b84b92923fc14a15f72cce9"
+M1N1_ASSET="m1n1-idevice.macho"
+M1N1_URL="https://github.com/OrchardLinux/orchard/releases/download/$ORCHARD_BUILD_TAG/$M1N1_ASSET"
+M1N1_SHA256="211c6ac268ecc7ec9661a49c7fa20345fdb7e5557269076c77a8281896eaa7a4"
+M1N1_BYTES=1114112
+BOARD="n104"
+
 OUT="$ROOT/out/kernel"
 WORK="$ROOT/out/kernel-work"
 SRC="$WORK/linux-src"
@@ -44,16 +61,22 @@ ORCHARD_DATA="$WORK/orchard-data"
 TOOLCHAIN_CTX="$WORK/toolchain"
 TOOLS="$WORK/tools"
 BUSYBOX="$TOOLS/busybox"
+ORCHARD_BIN="$TOOLS/orchard"
+M1N1_MACHO="$TOOLS/$M1N1_ASSET"
+CACHE="$WORK/cache"
 INITRAMFS_ROOT="$WORK/initramfs-root"
 STAGE="$WORK/payload"
 
 ENGINE=""
 TOOLCHAIN_CC=""
 TOOLCHAIN_IMAGE_ID=""
+ASSET=""
+ASSET_SHA=""
+BOOTARGS=""
 
 usage() {
     cat <<'EOF'
-Usage: build-drivers/kernel.sh [--build | --check]
+Usage: build-drivers/kernel.sh [--build | --check | --boot]
 
   --build     Build the M3 kernel outputs in out/kernel/ (default):
               Image, t8030-n104.dtb, config.gz, initramfs.cpio.gz,
@@ -62,10 +85,21 @@ Usage: build-drivers/kernel.sh [--build | --check]
               container, plus network for the pinned fetches (Linux source,
               Orchard data, tool-components.tar.gz).
               Does not touch any device or any storage on the phone.
-  --check     Run the static checks and report pinned inputs, host tools,
-              and existing outputs. No network, no build.
+  --check     Run the static checks and report pinned inputs, boot tools,
+              host tools, and existing outputs. No network, no build.
+  --boot      Run the M3A Linux handoff on the attached N104 (device day).
+              First verifies out/kernel/ against SHA256SUMS and the current
+              pins; run scripts/build.sh kernel if it is missing or stale.
+              Then fetches or checks the pinned Orchard CLI v0.4.57, Orchard
+              data b4ed403, and m1n1 Mach-O, and gives m1n1 the built Image,
+              t8030-n104.dtb, initramfs, and bootargs over the ibss route.
+              No container engine is needed. The phone must be in DFU mode
+              and entered by the external usbliter8 RP2350 board. Stop rules:
+              lab/m3-runbook.md.
 
-Exit codes: 0 ok, 2 blocked (missing toolchain, pin, or output check failed).
+Exit codes: 0 ok, 2 blocked (missing pin, tool, output, or config check),
+10 device or USB failure from orchard (unsupported host or no device),
+3 no device, 5 device not in pwned DFU mode in time.
 EOF
 }
 
@@ -86,6 +120,68 @@ static_checks() {
     python3 scripts/verify_repo.py
     python3 scripts/verify_pins.py --require
     python3 scripts/verify_blobs.py
+}
+
+platform() {
+    local os arch
+    os="$(uname -s)"
+    arch="$(uname -m)"
+    case "$os:$arch" in
+        Linux:x86_64)  ASSET="orchard-linux-x86_64";  ASSET_SHA="$SHA_LINUX_X86_64" ;;
+        Linux:aarch64|Linux:arm64) ASSET="orchard-linux-aarch64"; ASSET_SHA="$SHA_LINUX_AARCH64" ;;
+        Darwin:*)      ASSET="orchard-macos";         ASSET_SHA="$SHA_MACOS" ;;
+        *) die "unsupported host: $os $arch (Linux x86_64/aarch64 or macOS)" ;;
+    esac
+}
+
+ensure_orchard() {
+    mkdir -p "$TOOLS"
+    if [[ -f "$ORCHARD_BIN" && "$(sha256_of "$ORCHARD_BIN")" == "$ASSET_SHA" ]]; then
+        :
+    else
+        say "fetching pinned orchard CLI $ORCHARD_TOOLS_VERSION ($ASSET)"
+        rm -f "$ORCHARD_BIN"
+        curl -fsSL --max-time 180 -o "$ORCHARD_BIN" \
+            "https://github.com/OrchardLinux/tools/releases/download/$ORCHARD_TOOLS_VERSION/$ASSET" \
+            || die "download failed: orchard CLI $ORCHARD_TOOLS_VERSION"
+    fi
+    local actual
+    actual="$(sha256_of "$ORCHARD_BIN")"
+    [[ "$actual" == "$ASSET_SHA" ]] || die "orchard CLI sha256 mismatch: $actual"
+    chmod +x "$ORCHARD_BIN"
+    local version
+    version="$("$ORCHARD_BIN" --version 2>&1 | head -n 1)"
+    [[ "$version" == "$ORCHARD_TOOLS_VERSION_TEXT" ]] \
+        || die "unexpected orchard version: '$version' (expected '$ORCHARD_TOOLS_VERSION_TEXT')"
+}
+
+macho_ok() {
+    python3 - "$1" <<'PY'
+import struct, sys
+head = open(sys.argv[1], "rb").read(8)
+if len(head) < 8:
+    raise SystemExit(1)
+magic, cputype = struct.unpack("<II", head)
+raise SystemExit(0 if (magic == 0xFEEDFACF and cputype == 0x0100000C) else 1)
+PY
+}
+
+ensure_m1n1() {
+    mkdir -p "$TOOLS"
+    if [[ -f "$M1N1_MACHO" && "$(sha256_of "$M1N1_MACHO")" == "$M1N1_SHA256" ]]; then
+        :
+    else
+        say "fetching pinned m1n1 Mach-O $M1N1_ASSET ($ORCHARD_BUILD_TAG)"
+        rm -f "$M1N1_MACHO"
+        curl -fsSL --max-time 180 -o "$M1N1_MACHO" "$M1N1_URL" \
+            || die "download failed: $M1N1_ASSET $ORCHARD_BUILD_TAG"
+    fi
+    local actual size
+    actual="$(sha256_of "$M1N1_MACHO")"
+    [[ "$actual" == "$M1N1_SHA256" ]] || die "m1n1 Mach-O sha256 mismatch: $actual"
+    size="$(wc -c < "$M1N1_MACHO" | tr -d ' ')"
+    [[ "$size" == "$M1N1_BYTES" ]] || die "m1n1 Mach-O size mismatch: $size (expected $M1N1_BYTES)"
+    macho_ok "$M1N1_MACHO" || die "m1n1 file is not a 64-bit arm64 Mach-O: $M1N1_MACHO"
 }
 
 detect_engine() {
@@ -357,6 +453,61 @@ for line in lines[1:]:
 PY
 }
 
+require_outputs() {
+    local f
+    for f in SHA256SUMS Image "$DTB_NAME.dtb" config.gz initramfs.cpio.gz bootargs.txt build-info.txt; do
+        [[ -s "$OUT/$f" ]] || die "out/kernel/$f is missing; run scripts/build.sh kernel first"
+    done
+    outputs_ok || die "out/kernel does not match out/kernel/SHA256SUMS; run scripts/build.sh kernel again"
+    grep -qxF "linux: $LINUX_VERSION commit $LINUX_COMMIT" "$OUT/build-info.txt" \
+        || die "out/kernel was built with a different Linux pin; run scripts/build.sh kernel again"
+    grep -qxF "defconfig: $DEFCONFIG sha256 $DEFCONFIG_SHA256" "$OUT/build-info.txt" \
+        || die "out/kernel was built with a different defconfig pin; run scripts/build.sh kernel again"
+    grep -qF "busybox: sha256 $BUSYBOX_SHA256" "$OUT/build-info.txt" \
+        || die "out/kernel was built with a different BusyBox pin; run scripts/build.sh kernel again"
+    python3 - "$OUT/$DTB_NAME.dtb" "$DTB_TOKEN" <<'PY' || die "out/kernel/$DTB_NAME.dtb is not an N104 DTB"
+import sys
+blob = open(sys.argv[1], "rb").read()
+if len(blob) < 40 or blob[:4] != b"\xd0\x0d\xfe\xed":
+    raise SystemExit("DTB has no FDT magic")
+if sys.argv[2].encode() not in blob:
+    raise SystemExit(f"DTB has no {sys.argv[2]} string")
+PY
+    BOOTARGS="$(tr -d '\r\n' < "$OUT/bootargs.txt")"
+    [[ -n "$BOOTARGS" ]] || die "out/kernel/bootargs.txt is empty"
+    local expected
+    expected="$(tr -d '\r\n' < kernel/bootargs.txt)"
+    [[ "$BOOTARGS" == "$expected" ]] \
+        || die "out/kernel/bootargs.txt differs from kernel/bootargs.txt; run scripts/build.sh kernel again"
+}
+
+boot_device() {
+    mkdir -p "$CACHE"
+    say "orchard CLI: $ORCHARD_TOOLS_VERSION_TEXT ($ASSET sha256 $ASSET_SHA)"
+    say "orchard data: $ORCHARD_DATA_COMMIT"
+    say "m1n1: pinned Mach-O $M1N1_ASSET ($ORCHARD_BUILD_TAG, sha256 $M1N1_SHA256)"
+    say "note: orchard run still looks up its newest dev build for the published m1n1-idevice.macho; with --m1n1 given, the bytes sent are this pinned file"
+    say "bootargs: $BOOTARGS"
+    say "M3A handoff: waiting for the N104 in pwned DFU mode (usbliter8 board)"
+    say "if no device appears, check DFU steps, RP2350 board, and the short Lightning-to-USB-A cable"
+    set +e
+    ORCHARD_PWNED_DFU_SECONDS="${ORCHARD_PWNED_DFU_SECONDS:-600}" \
+        "$ORCHARD_BIN" --data "$ORCHARD_DATA" --cache "$CACHE" run --boot ibss --device "$BOARD" \
+        --m1n1 "$M1N1_MACHO" \
+        --kernel "$OUT/Image" \
+        --dtb "$OUT/$DTB_NAME.dtb" \
+        --initramfs "$OUT/initramfs.cpio.gz" \
+        --bootargs "$BOOTARGS"
+    local rc=$?
+    set -e
+    if [[ "$rc" -ne 0 ]]; then
+        echo "ERROR: orchard run exited $rc (10 = unsupported/USB, 3 = no device, 5 = device not in pwned DFU in time)" >&2
+        echo "Run logs: ${XDG_CACHE_HOME:-$HOME/.cache}/orchard/logs/ (and $CACHE/logs/ if present)" >&2
+        exit "$rc"
+    fi
+    say "M3A handoff sent. Capture the USB serial shell (115200 8N1), run the 30-minute soak, then power-cycle and confirm stock iOS boots."
+}
+
 check_state() {
     echo "host: $(uname -s) $(uname -m)"
     if command -v podman >/dev/null 2>&1; then
@@ -393,6 +544,32 @@ check_state() {
     else
         echo "busybox: not fetched yet ($BUSYBOX)"
     fi
+    local asset_sha=""
+    case "$(uname -s):$(uname -m)" in
+        Linux:x86_64) asset_sha="$SHA_LINUX_X86_64" ;;
+        Linux:aarch64|Linux:arm64) asset_sha="$SHA_LINUX_AARCH64" ;;
+        Darwin:*) asset_sha="$SHA_MACOS" ;;
+    esac
+    if [[ -f "$ORCHARD_BIN" ]]; then
+        if [[ -z "$asset_sha" ]]; then
+            echo "orchard CLI: unsupported host; cannot check the asset hash"
+        elif [[ "$(sha256_of "$ORCHARD_BIN")" == "$asset_sha" ]]; then
+            echo "orchard CLI: ok ($("$ORCHARD_BIN" --version 2>&1 | head -n 1))"
+        else
+            echo "orchard CLI: sha256 mismatch"
+        fi
+    else
+        echo "orchard CLI: not fetched yet ($ORCHARD_BIN)"
+    fi
+    if [[ -f "$M1N1_MACHO" ]]; then
+        if [[ "$(sha256_of "$M1N1_MACHO")" == "$M1N1_SHA256" ]]; then
+            echo "m1n1 Mach-O: ok ($M1N1_ASSET $ORCHARD_BUILD_TAG)"
+        else
+            echo "m1n1 Mach-O: sha256 mismatch"
+        fi
+    else
+        echo "m1n1 Mach-O: not fetched yet ($M1N1_MACHO)"
+    fi
     if [[ -f "$OUT/SHA256SUMS" && -f "$OUT/build-info.txt" ]]; then
         if outputs_ok; then
             echo "outputs: ok ($OUT)"
@@ -409,6 +586,7 @@ for arg in "$@"; do
     case "$arg" in
         --build|--prepare) MODE="build" ;;
         --check)   MODE="check" ;;
+        --boot)    MODE="boot" ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown option: $arg" >&2; usage >&2; exit 64 ;;
     esac
@@ -418,6 +596,16 @@ static_checks
 
 if [[ "$MODE" == "check" ]]; then
     check_state
+    exit 0
+fi
+
+if [[ "$MODE" == "boot" ]]; then
+    require_outputs
+    platform
+    ensure_orchard
+    ensure_pinned_git "$ORCHARD_DATA_URL" "$ORCHARD_DATA_COMMIT" "$ORCHARD_DATA" "OrchardLinux/orchard"
+    ensure_m1n1
+    boot_device
     exit 0
 fi
 
@@ -435,3 +623,8 @@ publish
 say "outputs ready: $OUT"
 say "build info: $OUT/build-info.txt"
 cat "$OUT/SHA256SUMS"
+echo
+echo "Device day:"
+echo "  1. Read lab/m3-runbook.md and check the stop rules."
+echo "  2. Build the kernel outputs on the build host: scripts/build.sh kernel"
+echo "  3. With the N104 in DFU and the RP2350 board attached: build-drivers/kernel.sh --boot"

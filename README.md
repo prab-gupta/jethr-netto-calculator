@@ -99,8 +99,9 @@ build-drivers/loader.sh --check     # report pinned tool, data, and payload stat
 build-drivers/loader.sh --boot      # device day: prepare, then start m1n1 on the attached N104
 
 scripts/build.sh kernel --dry-run   # show kernel build inputs and blockers
-build-drivers/kernel.sh --check     # report kernel pins, host engine, and output state, no network
+build-drivers/kernel.sh --check     # report kernel pins, host engine, output, and boot-tool state, no network
 scripts/build.sh kernel             # build out/kernel/ in the pinned clang-19 container; needs Podman or Docker
+build-drivers/kernel.sh --boot      # device day: verify out/kernel/ and start the M3A handoff; no container needed
 ```
 
 Expected results now:
@@ -109,6 +110,7 @@ Expected results now:
 - `python3 scripts/verify_pins.py --require` passes: all eight upstream entries are pinned.
 - `scripts/build.sh loader` prepares `out/loader/` with the pinned Orchard CLI and data. It needs network for the pinned fetches and fails closed on any pin, hash, or output mismatch. It does not touch a phone.
 - `scripts/build.sh kernel` fails closed with exit 2 when neither Podman nor Docker is present: the M3 kernel builds only in the pinned clang-19 toolchain container. On a host with an engine it fetches the pinned Linux 7.4.0 source, Orchard data, and BusyBox, checks every hash, builds `Image`, `t8030-n104.dtb`, `config.gz`, and `initramfs.cpio.gz`, and writes `out/kernel/SHA256SUMS`. The kernel has not been built or booted yet (`UNVERIFIED`).
+- `build-drivers/kernel.sh --boot` fails closed with exit 2 when `out/kernel/` is missing or does not match its hashes, and does not fetch or touch a phone in that case. On device day it checks the pinned Orchard CLI, Orchard data, and m1n1 Mach-O and runs the handoff; it has not been tested on a phone.
 - `python3 scripts/mk_initramfs.py --self-test` passes; two test builds with the pinned BusyBox gave identical SHA-256.
 - `build-drivers/loader.sh --boot` is for device day only; it needs the N104 in pwned DFU mode and has not been tested on a phone yet.
 

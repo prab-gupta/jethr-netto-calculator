@@ -68,15 +68,18 @@ The M3A initramfs runs from RAM only. `kernel/initramfs/init` mounts proc, sysfs
 
 ```bash
 scripts/build.sh kernel --dry-run       # check pins and blobs without building
-build-drivers/kernel.sh --check         # static checks + host/tool state, no network
+build-drivers/kernel.sh --check         # static checks + host/tool/boot-tool state, no network
 scripts/build.sh kernel                 # build; needs Podman or Docker and network
+build-drivers/kernel.sh --boot          # device day: verify out/kernel/ and run the M3A handoff
 ```
 
-`scripts/build.sh kernel` runs the repo, pin, and blob checks and then calls `build-drivers/kernel.sh`. The driver fails closed with exit 2 before any network fetch when neither Podman nor Docker is available. It also exits 2 on an unusable engine, a pin or hash mismatch, a failed config check, or a failed output check. It never touches a phone. Device-day steps are in [lab/m3-runbook.md](../lab/m3-runbook.md).
+`scripts/build.sh kernel` runs the repo, pin, and blob checks and then calls `build-drivers/kernel.sh`. The build fails closed with exit 2 before any network fetch when neither Podman nor Docker is available. It also exits 2 on an unusable engine, a pin or hash mismatch, a failed config check, or a failed output check.
+
+`build-drivers/kernel.sh --boot` needs no container engine. It verifies `out/kernel/` against `SHA256SUMS` and the current pins (build-info, N104 DTB, bootargs), fetches or checks the pinned Orchard CLI, Orchard data, and m1n1 Mach-O, and runs `orchard run --boot ibss --device n104 --m1n1 <pinned>` with the built kernel, DTB, initramfs, and bootargs. It exits 2 before any device access on a missing or stale output or a pin or hash mismatch, and passes Orchard's device/USB exit code through (10 = unsupported/USB, 3 = no device, 5 = device not in pwned DFU in time). Only `--boot` touches a phone, and it never mounts storage on it. Device-day steps are in [lab/m3-runbook.md](../lab/m3-runbook.md).
 
 ## Status
 
 - Kernel baseline is pinned (`OrchardLinux/linux` 7.4.0); no local patches exist yet.
-- Host checks done on 2026-12-26 on a cloud host with no Podman, Docker, or clang: syntax checks, `scripts/mk_initramfs.py --self-test`, two deterministic initramfs builds with the pinned BusyBox, `--check`, fail-closed build, `scripts/build.sh kernel --dry-run`, and `scripts/verify.sh` pass.
+- Host checks done on 2026-12-26 on a cloud host with no Podman, Docker, clang, or USB: syntax checks, `scripts/mk_initramfs.py --self-test`, two deterministic initramfs builds with the pinned BusyBox, `--check`, fail-closed build, `scripts/build.sh kernel --dry-run`, and `scripts/verify.sh` pass. `--boot` exits 2 before any fetch when `out/kernel/` is missing and rejects a tampered output. With a synthetic test payload (not a real kernel) and the cached pinned tools, the driver verified them and invoked the pinned Orchard CLI, which exited 10 (no USB support on the cloud host); the driver passed the code through.
 - The kernel has **not** been built here and **not** booted on the lab unit. All device behavior is `UNVERIFIED`.
 - For the exact gate criteria, see [docs/03-milestones.md](../docs/03-milestones.md), M3A through M4B.

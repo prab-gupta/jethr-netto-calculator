@@ -12,7 +12,7 @@ Gate criteria are in [docs/03-milestones.md](../docs/03-milestones.md), M3A. Pin
 - [ ] Restore path is ready (Mac or PC with Finder/iTunes, known-good Lightning cable).
 - [ ] `N104-01` is added to [lab/device-register.md](device-register.md).
 - [ ] RP2350 board is flashed with the matching UF2 from [loader/entry-tool.md](../loader/entry-tool.md); board type and SHA-256 are recorded.
-- [ ] Build host has Podman or Docker (usable), Python 3, `git`, `curl`, `tar`, `sha256sum`, at least 8 GiB free disk, and network for the pinned fetches. Host clang, `dtc`, and a cross compiler are not needed: they run in the pinned clang-19 container. Record `./scripts/host-doctor.sh` output and the git commit in the evidence folder.
+- [ ] Build host has Podman or Docker (usable), Python 3, `git`, `curl`, `tar`, `sha256sum`, at least 8 GiB free disk, and network for the pinned fetches. Host clang, `dtc`, and a cross compiler are not needed: they run in the pinned clang-19 container. On device day, `build-drivers/kernel.sh --boot` needs Python 3, `git`, `curl`, `sha256sum`, and network once for the pinned Orchard CLI, Orchard data, and m1n1 Mach-O if they are not yet in `out/kernel-work/`; it needs no container engine. Record `./scripts/host-doctor.sh` output and the git commit in the evidence folder.
 - [ ] DCSD serial cable (if available) at 115200 8N1, or the framebuffer photo plan is set. Without DCSD, early kernel output is on the panel only (`earlycon=applefb`, `console=tty0`); USB serial starts when init sets up the gadget.
 - [ ] Create the evidence folder: `logs/G3A-<YYYYMMDD>-<NN>/`.
 - [ ] Run `./scripts/verify.sh` and save the output in the evidence folder.
@@ -43,38 +43,26 @@ At battery 45 °C or on unusual heat, odor, smoke, swelling, or a lifted screen,
    diff -u logs/G3A-<YYYYMMDD>-<NN>/build-a.SHA256SUMS out/kernel/SHA256SUMS
    ```
    `t8030-n104.dtb`, `config.gz`, `initramfs.cpio.gz`, and `bootargs.txt` must match. If `Image` differs, find the cause and record it (for example an embedded build timestamp or a changed image ID). Do not hide a difference (docs/05-reproducibility.md, section 5).
-5. Prepare the pinned boot tools. M2 already fetched them; a repeat is safe:
-   ```bash
-   ./scripts/build.sh loader
-   ```
-   This checks and, if needed, fetches the pinned Orchard CLI `v0.4.57` (`out/loader/work/tools/orchard`), Orchard data `b4ed403` (`out/loader/work/orchard-data`), and the pinned m1n1 Mach-O `m1n1-idevice.macho` from `dev-20261225.2229` (`out/loader/work/tools/m1n1-idevice.macho`, SHA-256 checked).
-
-The M3 kernel driver has no boot mode. Device day uses the pinned Orchard CLI and pinned m1n1 Mach-O that the M2 loader driver downloaded.
+5. `build-drivers/kernel.sh --boot` fetches and checks its own pinned boot tools the first time it runs on the device-day host: the Orchard CLI `v0.4.57` (`out/kernel-work/tools/orchard`, host asset SHA-256 and version text checked), Orchard data `b4ed403` (`out/kernel-work/orchard-data`), and the m1n1 Mach-O `m1n1-idevice.macho` from `dev-20261225.2229` (`out/kernel-work/tools/m1n1-idevice.macho`, SHA-256, size, and Mach-O header checked). It needs network once for these fetches. No separate loader step is needed for M3A, but G2 (M2) must already be passed.
 
 ## Device-day handoff command
 
-Run from the repository root on the build host, with the phone in pwned DFU mode (same `usbliter8` board setup as M2):
+Use one reviewed command from the repository root on the build host, with the phone in pwned DFU mode (same `usbliter8` board setup as M2):
 
 ```bash
-out/loader/work/tools/orchard \
-  --data out/loader/work/orchard-data \
-  --cache out/loader/work/cache \
-  run --boot ibss --device n104 \
-  --m1n1 out/loader/work/tools/m1n1-idevice.macho \
-  --kernel out/kernel/Image \
-  --dtb out/kernel/t8030-n104.dtb \
-  --initramfs out/kernel/initramfs.cpio.gz \
-  --bootargs "$(tr -d '\r\n' < out/kernel/bootargs.txt)"
+build-drivers/kernel.sh --boot
 ```
 
 What it does:
 
+- It runs the static checks, then verifies `out/kernel/` against `out/kernel/SHA256SUMS` and the current pins. It checks the build-info pins, the DTB FDT magic and `apple,n104` string, and that `out/kernel/bootargs.txt` matches `kernel/bootargs.txt`. If anything is missing or stale, it exits 2 and tells you to run `scripts/build.sh kernel`. It never boots an unverified payload.
+- It fetches or checks the pinned Orchard CLI `v0.4.57`, Orchard data `b4ed403`, and m1n1 Mach-O (see build step 5). It needs no container engine.
 - It uses the same M2 route: `usbliter8` pwned DFU → patched iOS 18.6.2 / 22G100 iBSS → m1n1 with Orchard's pinned chip manifest (D-003, D-005).
 - It gives m1n1 the built `Image`, the `t8030-n104.dtb` device tree, the initramfs, and the bootargs line from `out/kernel/bootargs.txt` (`console=tty0 loglevel=7 rdinit=/init earlycon=applefb cpufreq.off=1`).
-- Do not add `--bare`; that starts m1n1 alone and is for M2 only. Keep `--boot ibss --device n104`.
-- Do not pass `--firmware`; this stage adds no peripheral firmware to the initramfs.
+- It does not add `--bare` or `--firmware`; this stage adds no peripheral firmware to the initramfs.
 - Orchard waits for pwned DFU mode up to `ORCHARD_PWNED_DFU_SECONDS` (default 600 s). Its device work has a default `--timeout` of 300 s.
-- Record the exact command in the run record, with the commit, `out/kernel/SHA256SUMS`, `out/loader/SHA256SUMS`, the m1n1 SHA-256, and the Orchard CLI version text.
+- Exit codes: 2 means a blocked check (missing or stale output, pin or hash mismatch, unsupported host) before any device access. A non-zero Orchard exit is passed through: 10 = unsupported/USB, 3 = no device, 5 = device not in pwned DFU in time. Orchard run logs go to `out/kernel-work/cache/logs/` and `~/.cache/orchard/logs/`.
+- Record the command, the commit, `out/kernel/SHA256SUMS`, the m1n1 SHA-256, and the Orchard CLI version text in the run record. Do not run `orchard run` by hand.
 
 ## Session sequence
 
@@ -82,17 +70,9 @@ What it does:
 2. Connect the flashed RP2350 board to the host, then put the phone in DFU mode on the board. Record each entry attempt.
 3. Start the handoff command and capture its output:
    ```bash
-   out/loader/work/tools/orchard \
-     --data out/loader/work/orchard-data \
-     --cache out/loader/work/cache \
-     run --boot ibss --device n104 \
-     --m1n1 out/loader/work/tools/m1n1-idevice.macho \
-     --kernel out/kernel/Image \
-     --dtb out/kernel/t8030-n104.dtb \
-     --initramfs out/kernel/initramfs.cpio.gz \
-     --bootargs "$(tr -d '\r\n' < out/kernel/bootargs.txt)" \
-     2>&1 | tee logs/G3A-<YYYYMMDD>-<NN>/session-NN-orchard.log
+   build-drivers/kernel.sh --boot 2>&1 | tee logs/G3A-<YYYYMMDD>-<NN>/session-NN-handoff.log
    ```
+   Record the exit status of `build-drivers/kernel.sh` (in bash, use `${PIPESTATUS[0]}`, or run `set -o pipefail` first).
 4. Trigger and confirm the `PWND` marker. A session may use up to 3 `usbliter8` entry attempts. If `PWND` does not appear after 3 attempts, end the session and log it.
 5. After the upload, the phone's ACM gadget (USB ID `1d6b:0104`, serial name `a13-m3a`) should appear as a host serial port `/dev/ttyACM*`. Find it with `ls /dev/ttyACM*` or `dmesg`. Open it and capture the log:
    ```bash
@@ -161,10 +141,11 @@ What it does:
 
 | Observation | Response |
 |---|---|
-| Handoff exits with status 10 (unsupported/USB), 3 (no device), or 5 (device not in pwned DFU in time) | Treat as an entry or USB failure. Re-enter DFU, check board and cable, and retry within the 3-attempt limit. Do not change the kernel or the boot chain. |
+| `kernel.sh --boot` exits 2 before the device exchange | Read the error: missing or stale `out/kernel/` output, pin or hash mismatch, or unsupported host. Fix the cause (rebuild with `scripts/build.sh kernel` if the outputs are stale). Do not bypass the check or run `orchard` by hand. |
+| `kernel.sh --boot` exits with status 10 (unsupported/USB), 3 (no device), or 5 (device not in pwned DFU in time) | Treat as an entry or USB failure. Re-enter DFU, check board and cable, and retry within the 3-attempt limit. Do not change the kernel or the boot chain. |
 | No `/dev/ttyACM*` and the serial line says `usb: ACM gadget setup failed; console shell only` | The gadget or UDC setup failed in the kernel. Capture a DCSD log or a photo of the panel (`earlycon=applefb`, `console=tty0`), power-cycle, and log it. Do not touch storage. |
-| No shell 120 s after the m1n1 handoff | Count a failed session. Get the Orchard run log (`out/loader/work/cache/logs/` or `~/.cache/orchard/logs/`) and a DCSD or framebuffer log if possible. Compare with the pinned m1n1/kernel pair. |
-| Orchard reports the upload is too large, or iBoot rejects the kernel upload | Retry once with `--proxy` (one change, log it). |
+| No shell 120 s after the m1n1 handoff | Count a failed session. Get the Orchard run log (`out/kernel-work/cache/logs/` or `~/.cache/orchard/logs/`) and a DCSD or framebuffer log if possible. Compare with the pinned m1n1/kernel pair. |
+| Orchard reports the upload is too large, or iBoot rejects the kernel upload | Stop the session and record it. A proxy upload needs a reviewed driver change first; do not run `orchard` by hand. |
 | Shell up, but `KernelPageSize` is not 16 kB or CPU count is not 6 | Fail the session. Check `config.gz` and the DTB source from the pinned build; do not flip config options by hand. |
 | A process crashes with an alignment error | Use only 16K-compatible binaries. The initramfs holds only the pinned static BusyBox (64 KiB `PT_LOAD` alignment). Do not add 4K tools. |
 | `cpufreq` error spam | The bootargs set `cpufreq.off=1`; record the log and clock values. Do not add a frequency-scaling change in M3A. |
