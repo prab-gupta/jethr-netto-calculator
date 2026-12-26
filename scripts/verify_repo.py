@@ -19,6 +19,7 @@ REQUIRED_PATHS = [
     "docs/04-repo-layout.md",
     "docs/05-reproducibility.md",
     "docs/06-open-questions-and-lab.md",
+    "docs/handoff.md",
     "docs/references.md",
     "loader/README.md",
     "loader/chain-of-trust.md",
