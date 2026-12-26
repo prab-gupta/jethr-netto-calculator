@@ -72,7 +72,7 @@ build-drivers/kernel.sh --check         # static checks + host/tool state, no ne
 scripts/build.sh kernel                 # build; needs Podman or Docker and network
 ```
 
-`scripts/build.sh kernel` runs the repo, pin, and blob checks and then calls `build-drivers/kernel.sh`. The driver fails closed with exit 2 before any network fetch when neither Podman nor Docker is available. It also exits 2 on an unusable engine, a pin or hash mismatch, a failed config check, or a failed output check. It never touches a phone.
+`scripts/build.sh kernel` runs the repo, pin, and blob checks and then calls `build-drivers/kernel.sh`. The driver fails closed with exit 2 before any network fetch when neither Podman nor Docker is available. It also exits 2 on an unusable engine, a pin or hash mismatch, a failed config check, or a failed output check. It never touches a phone. Device-day steps are in [lab/m3-runbook.md](../lab/m3-runbook.md).
 
 ## Status
 

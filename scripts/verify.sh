@@ -16,6 +16,7 @@ run python3 scripts/verify_blobs.py
 run python3 scripts/verify_blobs.py --self-test
 run python3 scripts/verify_pins.py
 run python3 scripts/hash_tree.py --self-test
+run python3 scripts/mk_initramfs.py --self-test
 run bash -n scripts/build.sh
 run bash -n scripts/host-doctor.sh
 run bash -n scripts/verify.sh
