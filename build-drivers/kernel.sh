@@ -303,7 +303,7 @@ ensure_toolchain() {
     cp "$ORCHARD_DATA/kernel/Containerfile" "$ORCHARD_DATA/kernel/install-toolchain" "$TOOLCHAIN_CTX/"
     chmod +x "$TOOLCHAIN_CTX/install-toolchain"
     say "building pinned toolchain image $TOOLCHAIN_TAG (Debian bookworm, clang-19)"
-    "$ENGINE" build -t "$TOOLCHAIN_TAG" "$TOOLCHAIN_CTX" \
+    "$ENGINE" build -f "$TOOLCHAIN_CTX/Containerfile" -t "$TOOLCHAIN_TAG" "$TOOLCHAIN_CTX" \
         || die "could not build the toolchain image from the pinned Containerfile"
     TOOLCHAIN_CC="$("$ENGINE" run --rm "$TOOLCHAIN_TAG" clang-19 --version 2>&1 | head -n 1)"
     [[ "$TOOLCHAIN_CC" == *"clang version 19."* ]] \
@@ -314,6 +314,10 @@ ensure_toolchain() {
     TOOLCHAIN_IMAGE_ID="$("$ENGINE" image inspect --format '{{.Id}}' "$TOOLCHAIN_TAG" 2>/dev/null || echo unknown)"
 }
 
+src_is_case_insensitive() {
+    [[ -e "$SRC/Makefile" && -e "$SRC/mAkEfIlE" ]]
+}
+
 build_kernel() {
     rm -rf "$BUILD"
     mkdir -p "$BUILD"
@@ -322,13 +326,35 @@ build_kernel() {
     if [[ "$ENGINE" == "docker" && "$(id -u)" != "0" ]]; then
         args+=(--user "$(id -u):$(id -g)")
     fi
-    args+=(-v "$(volume "$SRC" /src ro)" -v "$(volume "$BUILD" /out)" -w /work)
+    local container_src="/src"
+    local use_case_stage="0"
+    if src_is_case_insensitive; then
+        # Stage commit HEAD into container overlayfs so case-colliding Linux files stay distinct.
+        args+=(-v "$(volume "$SRC" /host-src ro)")
+        container_src="/tmp/src"
+        use_case_stage="1"
+        say "host source filesystem is case-insensitive; staging $LINUX_COMMIT into container $container_src"
+    else
+        args+=(-v "$(volume "$SRC" /src ro)")
+    fi
+    args+=(-v "$(volume "$BUILD" /out)" -w /work)
     say "building Linux $LINUX_VERSION for $PLATFORM ($DTB_NAME DTB), jobs=$jobs"
     "$ENGINE" "${args[@]}" "$TOOLCHAIN_TAG" bash -euc '
-        make -C /src O=/out LLVM=-19 ARCH=arm64 "$1"
-        make -C /src O=/out -j"${KERNEL_JOBS:-$(nproc)}" LLVM=-19 ARCH=arm64 \
-            LOCALVERSION="$2" DTC_FLAGS=-@ Image.gz dtbs
-    ' bash "$DEFCONFIG" "$KERNEL_LOCALVERSION" \
+        set -o pipefail
+        defconfig="$1"
+        localversion="$2"
+        commit="$3"
+        src_dir="$4"
+        use_stage="$5"
+        if [[ "$use_stage" == "1" ]]; then
+            rm -rf "$src_dir"
+            mkdir -p "$src_dir"
+            git -c safe.directory=/host-src -C /host-src archive "$commit" | tar -xf - -C "$src_dir"
+        fi
+        make -C "$src_dir" O=/out LLVM=-19 ARCH=arm64 "$defconfig"
+        make -C "$src_dir" O=/out -j"${KERNEL_JOBS:-$(nproc)}" LLVM=-19 ARCH=arm64 \
+            LOCALVERSION="$localversion" DTC_FLAGS=-@ Image.gz dtbs
+    ' bash "$DEFCONFIG" "$KERNEL_LOCALVERSION" "$LINUX_COMMIT" "$container_src" "$use_case_stage" \
         || die "kernel build failed in the toolchain container"
     [[ -s "$BUILD/arch/$ARCH/boot/Image.gz" ]] || die "kernel build made no arch/$ARCH/boot/Image.gz"
     [[ -s "$BUILD/$DTB_REL" ]] || die "kernel build made no $DTB_NAME.dtb"

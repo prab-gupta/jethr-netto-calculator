@@ -103,4 +103,4 @@ if [[ ! -x "$driver" ]]; then
     exit 2
 fi
 
-exec "$driver" "${driver_args[@]}"
+exec "$driver" ${driver_args[@]+"${driver_args[@]}"}
