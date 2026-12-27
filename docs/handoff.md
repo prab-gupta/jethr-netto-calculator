@@ -4,8 +4,7 @@ This document lets a new operator take over the project. Read it before you touc
 
 ## Current state (2026-12-27)
 
-- Branch: `freebuff/eace2045ad4872024bca7669` (`origin/main` is at upstream base commit `9b24e79`).
-- Upstream base: `9b24e79` (Add research report doc and OQ research notes); macOS host-enablement updates in `build-drivers/kernel.sh`, `scripts/build.sh`, and this document (`docs/handoff.md`) sit atop `9b24e79`.
+- Branches: `main` and `freebuff/eace2045ad4872024bca7669` include the macOS host-enablement updates (`build-drivers/kernel.sh`, `scripts/build.sh`, `docs/handoff.md`) plus the cloud continuation plan (`docs/09-cloud-continuation-plan.md`) atop `9b24e79`.
 - No device work has started. `scripts/build.sh loader` and `orchard fw build` have not been run. All device, boot, USB, display, touch, and storage claims remain `UNVERIFIED`.
 - `scripts/verify.sh` exits 0.
 
@@ -90,11 +89,12 @@ Exact split from `docs/06-open-questions-and-lab.md`:
 
 ## Next steps (not started)
 
-1. Install missing macOS M1 tools: pinned `ipsw` `v3.1.714` (do not install Homebrew's newer version), `libirecovery`, and `dtc`; capture `bash scripts/host-doctor.sh` into `logs/G1-<YYYYMMDD>-<run-id>/host-doctor.txt`.
-2. Complete the M0 device quarantine check (`OQ-03`) alongside read-only DFU identity (`OQ-02`), two-run IPSW + saved SHSH extraction (`OQ-05`), and DeviceTree inspection using `lab/m1-record-template.md`; validate locally with `scripts/verify_blobs.py` and `scripts/verify_pins.py --require` (never commit local `manifests/blobs.json` edits or `external/blobs/`).
-3. Optional reproducibility follow-up: decide whether to pin `KBUILD_BUILD_HOST`/`KBUILD_BUILD_TIMESTAMP` (and embedded initramfs mtimes) if bit-for-bit `Image` hashes are required.
-4. Device day per `lab/m2-runbook.md` with `build-drivers/loader.sh --boot`.
-5. Device day per `lab/m3-runbook.md` with `build-drivers/kernel.sh --boot`.
+- **Mac lab host (operator-owned M1–M3 track):**
+  1. Install missing macOS M1 tools: pinned `ipsw` `v3.1.714` (do not install Homebrew's newer version), `libirecovery`, and `dtc`; capture `bash scripts/host-doctor.sh` into `logs/G1-<YYYYMMDD>-<run-id>/host-doctor.txt`.
+  2. Complete the M0 device quarantine check (`OQ-03`) alongside read-only DFU identity (`OQ-02`), two-run IPSW + saved SHSH extraction (`OQ-05`), and DeviceTree inspection using `lab/m1-record-template.md`; validate locally with `scripts/verify_blobs.py` and `scripts/verify_pins.py --require` (never commit local `manifests/blobs.json` edits or `external/blobs/`).
+  3. Device day per `lab/m2-runbook.md` with `build-drivers/loader.sh --boot`, then `lab/m3-runbook.md` with `build-drivers/kernel.sh --boot`.
+- **Cloud session (device-free track):**
+  1. Follow `docs/09-cloud-continuation-plan.md` (`C1`–`C5`: close `docs/08-research-report.md` gaps & draft Android 16 kernel config delta `OQ-09`, build full 16K ELF verifier `OQ-13`, formalize `OQ-20` reproducibility allow-list, harden macOS host/runbook scripts, and prep M4A/M4B graphics + `hal-stubs/` checks).
 
 ## How to verify the repo
 
@@ -117,6 +117,7 @@ It must exit 0 before any commit.
 - `docs/03-milestones.md`
 - `docs/06-open-questions-and-lab.md`
 - `docs/08-research-report.md`
+- `docs/09-cloud-continuation-plan.md`
 - `lab/m1-record-template.md`
 - `lab/m2-runbook.md` and `lab/m3-runbook.md`
 - `lab/evidence-template.md`
